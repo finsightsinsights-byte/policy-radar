@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Government policy radar</title>
+<meta name="claude:search" content="A dashboard of Indian government and regulator announcements from the last three months, each linked to the listed Indian stocks that may gain or lose from it. Filter by one, two or three months, sector, company size and direction of impact, or switch to a stock-wise list. Looks like a dense news ledger with green, red and amber stock chips. Also called a policy news tracker or government news stock impact dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a ledger. Date rail on the left, decision in the middle, stock chips beneath; controls stay in one sticky bar. */
+:root{--bg:#f3f5f8;--surface:#ffffff;--ink:#101c2e;--muted:#5a6779;--line:#d9dfe7;--accent:#0b4f9e;--accent-soft:#e4edf8;
+--pos:#0a6f45;--pos-bg:#e3f3ea;--neg:#ad2318;--neg-bg:#fbe7e4;--watch:#8a5a00;--watch-bg:#fbf0d6;
+--display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c131d;--surface:#141d2a;--ink:#e8edf4;--muted:#97a4b6;--line:#263243;--accent:#7fb2ee;--accent-soft:#1a2b42;--pos:#5fd39f;--pos-bg:#0f2f22;--neg:#ff9186;--neg-bg:#3a1714;--watch:#f0c264;--watch-bg:#33280d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c131d;--surface:#141d2a;--ink:#e8edf4;--muted:#97a4b6;--line:#263243;--accent:#7fb2ee;--accent-soft:#1a2b42;--pos:#5fd39f;--pos-bg:#0f2f22;--neg:#ff9186;--neg-bg:#3a1714;--watch:#f0c264;--watch-bg:#33280d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+a{color:var(--accent)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.head{padding:28px 0 18px;border-bottom:3px solid var(--ink)}
+.head h1{font:700 34px/1.1 var(--display);letter-spacing:.01em;margin:0 0 8px;text-wrap:balance}
+.head p{margin:0;color:var(--muted);max-width:68ch}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:14px;font:500 13px/1.4 var(--mono);color:var(--muted)}
+.stats b{color:var(--ink);font-weight:500}
+</style>
+<header class="wrap head">
+  <h1>Government policy radar</h1>
+  <p>Decisions by the Union Cabinet, ministries, state governments and regulators, with the listed Indian companies that may gain or lose from each one.</p>
+  <div class="stats" id="stats"><span>Loading announcements</span></div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-top:12px;padding-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.bar select,.bar input{border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:6px 10px;font-size:13.5px;min-width:0}
+.bar input{flex:1 1 180px}
+.bar select{font-family:var(--body);color:var(--ink)}
+.bar label{font:500 12px/1 var(--mono);color:var(--muted);display:flex;align-items:center;gap:6px}
+</style>
+<div class="bar"><div class="wrap">
+  <div class="seg" role="group" aria-label="View" id="seg-view">
+    <button type="button" data-v="news" aria-pressed="true">News</button>
+    <button type="button" data-v="stocks" aria-pressed="false">Stocks</button>
+  </div>
+  <div class="seg" role="group" aria-label="Period" id="seg-period">
+    <button type="button" data-v="31" aria-pressed="false">1 month</button>
+    <button type="button" data-v="61" aria-pressed="false">2 months</button>
+    <button type="button" data-v="92" aria-pressed="true">3 months</button>
+  </div>
+  <div class="seg" role="group" aria-label="Impact" id="seg-dir">
+    <button type="button" data-v="all" aria-pressed="true">All</button>
+    <button type="button" data-v="pos" aria-pressed="false">Positive</button>
+    <button type="button" data-v="neg" aria-pressed="false">Negative</button>
+  </div>
+  <div class="seg" role="group" aria-label="Company size" id="seg-cap">
+    <button type="button" data-v="all" aria-pressed="true">All caps</button>
+    <button type="button" data-v="L" aria-pressed="false">Large</button>
+    <button type="button" data-v="M" aria-pressed="false">Mid</button>
+    <button type="button" data-v="S" aria-pressed="false">Small</button>
+  </div>
+  <label for="sector">Sector <select id="sector"><option value="">All sectors</option></select></label>
+  <input id="q" type="search" placeholder="Search a stock, ministry or keyword" aria-label="Search">
+</div></div>
+
+<style>
+main{padding:8px 20px 40px}
+.item{display:grid;grid-template-columns:118px 1fr;gap:4px 22px;padding:20px 0;border-bottom:1px solid var(--line)}
+.rail{font:500 13px/1.4 var(--mono)}
+.rail .d{display:block;font-size:15px;color:var(--ink)}
+.rail .k{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:3px;background:var(--accent-soft);color:var(--accent);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.item h2{font:600 18px/1.3 var(--body);margin:0 0 4px;text-wrap:balance}
+.meta{font-size:13px;color:var(--muted);margin-bottom:8px}
+.meta .amt{font-family:var(--mono);color:var(--ink);font-weight:500}
+.sum{margin:0 0 12px;max-width:70ch}
+.grp{display:grid;grid-template-columns:104px 1fr;gap:4px 12px;padding:8px 0 8px 10px;border-left:3px solid var(--c);margin-bottom:8px}
+.grp.pos{--c:var(--pos);--cb:var(--pos-bg)}.grp.neg{--c:var(--neg);--cb:var(--neg-bg)}.grp.watch{--c:var(--watch);--cb:var(--watch-bg)}
+.grp .lab{font:600 12px/1.5 var(--body);color:var(--c);text-transform:uppercase;letter-spacing:.05em}
+.grp .why{font-size:13.5px;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:0;cursor:pointer;background:var(--cb);color:var(--c);padding:3px 4px 3px 9px;border-radius:4px;font-size:13.5px;font-weight:500;display:inline-flex;align-items:center;gap:7px}
+.chip i{font:500 10.5px/1 var(--mono);font-style:normal;background:var(--surface);color:var(--muted);padding:3px 5px;border-radius:3px}
+.chip.dim{opacity:.38}
+.src{font-size:13px;color:var(--muted)}
+.empty{padding:48px 0;color:var(--muted)}
+.tw{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;min-width:640px;background:var(--surface);border:1px solid var(--line)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{font:500 11.5px/1.3 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;background:var(--bg)}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td .st{border:0;background:none;padding:0;cursor:pointer;font-weight:600;color:var(--accent);text-align:left}
+td ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+td li{font-size:13.5px}
+td li span{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--c)}
+.dot.pos{--c:var(--pos)}.dot.neg{--c:var(--neg)}.dot.watch{--c:var(--watch)}
+@media (max-width:640px){.item{grid-template-columns:1fr}.rail .d{display:inline;margin-right:8px}.grp{grid-template-columns:1fr}.head h1{font-size:28px}}
+</style>
+<main class="wrap" id="main"><p class="empty">Loading announcements.</p></main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:18px 0 40px;color:var(--muted);font-size:13px}
+footer p{max-width:80ch;margin:0 0 8px}
+</style>
+<footer class="wrap">
+  <p><b>How to read this.</b> Each entry is a government or regulator decision reported by a public source, linked below it. The companies listed are those whose business the decision touches directly. L, M and S mark large, mid and small cap and are approximate.</p>
+  <p>This page is for information only. The stock links are analytical judgement on possible impact and are not investment advice or a recommendation to buy or sell any security. Verify each item at its source before acting on it.</p>
+</footer>
+
+<script>
+(function(){
+var S={view:'news',period:92,dir:'all',cap:'all',sector:'',q:''},DATA=[],META={};
+var main=document.getElementById('main');
+var CAP={L:'Large cap',M:'Mid cap',S:'Small cap'},LAB={pos:'May benefit',neg:'May be hurt',watch:'Watch'};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fd(iso){var p=iso.split('-');return p[2]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1]+' '+p[0]}
+function groups(it){var g=[];['pos','neg','watch'].forEach(function(k){if(it[k]&&it[k].stocks&&it[k].stocks.length)g.push([k,it[k]])});return g}
+function stockMatch(st,k){
+  if(S.cap!=='all'&&st[1]!==S.cap)return false;
+  if(S.dir!=='all'&&k!==S.dir)return false;
+  return true}
+function filtered(){
+  var cut=new Date(Date.now()-S.period*864e5).toISOString().slice(0,10),q=S.q.trim().toLowerCase();
+  return DATA.filter(function(it){
+    if(it.date<cut)return false;
+    if(S.sector&&it.sector!==S.sector)return false;
+    var gs=groups(it),any=false,qhit=!q||(it.title+' '+it.agency+' '+it.sector+' '+it.summary).toLowerCase().indexOf(q)>-1;
+    gs.forEach(function(g){g[1].stocks.forEach(function(st){
+      if(q&&st[0].toLowerCase().indexOf(q)>-1)qhit=true;
+      if(stockMatch(st,g[0]))any=true})});
+    if(S.cap==='all'&&S.dir==='all')any=true;
+    return any&&qhit})}
+function renderNews(list){
+  if(!list.length){main.innerHTML='<p class="empty">No announcements match these filters. Widen the period or clear the search.</p>';return}
+  var q=S.q.trim().toLowerCase();
+  main.innerHTML=list.map(function(it){
+    var gh=groups(it).map(function(g){var k=g[0],o=g[1];
+      return '<div class="grp '+k+'"><div class="lab">'+LAB[k]+'</div><div><div class="why">'+esc(o.why)+'</div><div class="chips">'+
+        o.stocks.map(function(st){
+          var dim=!stockMatch(st,k)||(q&&(it.title+it.agency+it.sector+it.summary).toLowerCase().indexOf(q)<0&&st[0].toLowerCase().indexOf(q)<0);
+          return '<button type="button" class="chip'+(dim?' dim':'')+'" data-stock="'+esc(st[0])+'" title="Show all news for '+esc(st[0])+' ('+CAP[st[1]]+')">'+esc(st[0])+'<i>'+st[1]+'</i></button>'}).join('')+
+        '</div></div></div>'}).join('');
+    return '<article class="item"><div class="rail"><span class="d">'+fd(it.date)+'</span><span class="k">'+esc(it.kind)+'</span></div><div>'+
+      '<h2>'+esc(it.title)+'</h2>'+
+      '<div class="meta">'+esc(it.agency)+' · '+esc(it.sector)+(it.amount?' · <span class="amt">'+esc(it.amount)+'</span>':'')+'</div>'+
+      '<p class="sum">'+esc(it.summary)+'</p>'+gh+
+      '<div class="src">Source: <a href="'+esc(it.source.url)+'" target="_blank" rel="noopener">'+esc(it.source.name)+'</a></div>'+
+      '</div></article>'}).join('')}
+function renderStocks(list){
+  var m={};
+  list.forEach(function(it){groups(it).forEach(function(g){g[1].stocks.forEach(function(st){
+    if(!stockMatch(st,g[0]))return;
+    var r=m[st[0]]||(m[st[0]]={name:st[0],cap:st[1],pos:0,neg:0,watch:0,news:[]});
+    r[g[0]]++;r.news.push({k:g[0],date:it.date,title:it.title})})})});
+  var q=S.q.trim().toLowerCase(),rows=Object.keys(m).map(function(k){return m[k]});
+  if(q){var hit=rows.filter(function(r){return r.name.toLowerCase().indexOf(q)>-1});if(hit.length)rows=hit}
+  rows.sort(function(a,b){return b.news.length-a.news.length||a.name.localeCompare(b.name)});
+  if(!rows.length){main.innerHTML='<p class="empty">No stocks match these filters.</p>';return}
+  main.innerHTML='<div class="tw"><table><thead><tr><th>Stock</th><th>Size</th><th>Positive</th><th>Negative</th><th>Watch</th><th>Linked announcements</th></tr></thead><tbody>'+
+    rows.map(function(r){return '<tr><td><button type="button" class="st" data-stock="'+esc(r.name)+'">'+esc(r.name)+'</button></td><td>'+CAP[r.cap].replace(' cap','')+'</td><td class="n">'+(r.pos||'')+'</td><td class="n">'+(r.neg||'')+'</td><td class="n">'+(r.watch||'')+'</td><td><ul>'+
+      r.news.map(function(n){return '<li><i class="dot '+n.k+'" title="'+LAB[n.k]+'"></i><span>'+fd(n.date).slice(0,6)+'</span>'+esc(n.title)+'</li>'}).join('')+'</ul></td></tr>'}).join('')+
+    '</tbody></table></div>'}
+function render(){
+  var list=filtered(),names={};
+  list.forEach(function(it){groups(it).forEach(function(g){g[1].stocks.forEach(function(st){if(stockMatch(st,g[0]))names[st[0]]=1})})});
+  document.getElementById('stats').innerHTML='<span><b>'+list.length+'</b> announcements</span><span><b>'+Object.keys(names).length+'</b> stocks linked</span>'+(META.updated?'<span>Updated <b>'+fd(META.updated)+'</b></span>':'');
+  if(S.view==='news')renderNews(list);else renderStocks(list)}
+function seg(id,key,num){document.getElementById(id).addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  S[key]=num?+b.dataset.v:b.dataset.v;[].forEach.call(this.querySelectorAll('button'),function(x){x.setAttribute('aria-pressed',x===b)});render()})}
+seg('seg-view','view');seg('seg-period','period',true);seg('seg-dir','dir');seg('seg-cap','cap');
+document.getElementById('sector').addEventListener('change',function(){S.sector=this.value;render()});
+document.getElementById('q').addEventListener('input',function(){S.q=this.value;render()});
+main.addEventListener('click',function(e){var b=e.target.closest('[data-stock]');if(!b)return;
+  S.q=b.dataset.stock;document.getElementById('q').value=S.q;S.view='news';
+  [].forEach.call(document.querySelectorAll('#seg-view button'),function(x){x.setAttribute('aria-pressed',x.dataset.v==='news')});
+  render();window.scrollTo(0,0)});
+fetch('data.json').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(a){
+  a.forEach(function(x){if(x.meta)META=x;else DATA.push(x)});
+  DATA.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0});
+  var secs={};DATA.forEach(function(x){secs[x.sector]=1});
+  document.getElementById('sector').innerHTML='<option value="">All sectors</option>'+Object.keys(secs).sort().map(function(s){return '<option>'+esc(s)+'</option>'}).join('');
+  render()}).catch(function(){main.innerHTML='<p class="empty">The announcements could not be loaded. Reload the page to try again.</p>'});
+})();
+</script>
+</body>
+</html>
