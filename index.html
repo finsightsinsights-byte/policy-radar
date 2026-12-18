@@ -186,7 +186,7 @@ main.addEventListener('click',function(e){var b=e.target.closest('[data-stock]')
   S.q=b.dataset.stock;document.getElementById('q').value=S.q;S.view='news';
   [].forEach.call(document.querySelectorAll('#seg-view button'),function(x){x.setAttribute('aria-pressed',x.dataset.v==='news')});
   render();window.scrollTo(0,0)});
-fetch('data.json').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(a){
+fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(a){
   a.forEach(function(x){if(x.meta)META=x;else DATA.push(x)});
   DATA.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0});
   var secs={};DATA.forEach(function(x){secs[x.sector]=1});
