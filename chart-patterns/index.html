@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chart Pattern Analyzer</title>
+<meta name="description" content="Upload or paste a candlestick chart screenshot and see chart patterns (triangles, wedges, channels, ranges, double tops and bottoms, head and shoulders) drawn on it. Free, no login.">
+<meta property="og:title" content="Chart Pattern Analyzer">
+<meta property="og:description" content="Paste a chart screenshot and see the patterns drawn on it. Free, no login.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clean, quiet, confident
+   IDEA: the user's own chart, marked up by a careful analyst
+   PICTURE: the latest chart, full width, with patterns drawn on it
+   COLOUR and TYPE: white, ink #16181d, analyst green #2f7d4f, red #c8424a; Inter 800 title
+   LAYOUT: title, drop zone, then the two panels side by side, then the findings */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1412);--ink:light-dark(#16181d,#e9eeeb);--mute:light-dark(#6b7078,#9aa5a0);--line:light-dark(#e7e9ec,#23302a);--soft:light-dark(#f6f7f8,#151d19);--g:light-dark(#2f7d4f,#4cc283);--r:light-dark(#c8424a,#ff7a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+button,.btn{font:600 15px Inter,sans-serif;min-height:46px;padding:0 20px;border-radius:12px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.ghost{background:transparent;color:var(--ink)}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.wrap{text-align:center;padding-top:clamp(36px,6vw,72px);padding-bottom:clamp(20px,3vw,32px)}
+h1{font-weight:800;font-size:clamp(36px,6vw,64px);letter-spacing:-.03em;line-height:1.02;margin:0}
+header p{color:var(--mute);margin:14px auto 0;max-width:56ch;font-size:17px}
+</style>
+<header class="wrap">
+  <h1>Chart Pattern Analyzer</h1>
+  <p>Add a screenshot of any candlestick chart. It marks the chart patterns it is confident about, and lists the latest candlestick patterns below the chart.</p>
+</header>
+
+<style>
+.drop{border:2px dashed var(--line);border-radius:18px;background:var(--soft);min-height:220px;display:grid;place-items:center;text-align:center;padding:28px;transition:border-color .2s}
+.drop.on{border-color:var(--g)}
+.drop b{display:block;font-size:22px;font-weight:600}
+.drop p{color:var(--mute);margin:6px 0 18px;font-size:15px}
+.hint{color:var(--mute);font-size:14px;text-align:center;margin:12px 0 0}
+#err{display:none;margin:14px auto 0;max-width:720px;padding:14px 16px;border-radius:12px;background:light-dark(#fdeeee,#2a1414);color:var(--r);font-weight:500;text-align:center}
+#busy{display:none;text-align:center;color:var(--mute);margin-top:14px}
+</style>
+<section class="wrap" id="start">
+  <div class="drop" id="drop">
+    <div>
+      <b>Drop, paste or choose a chart screenshot</b>
+      <p>PNG or JPG · paste with Ctrl+V (Windows) or ⌘+V (Mac)</p>
+      <label class="btn" for="file">Choose screenshot</label>
+      <input id="file" type="file" accept="image/*" hidden>
+    </div>
+  </div>
+  <p class="hint">Works best with green/red filled candles and 80+ candles in view. Crop out side panels if you can.</p>
+  <div id="busy">Reading your chart…</div>
+  <div id="err" role="alert"></div>
+</section>
+
+<style>
+#res{display:none;padding-top:24px}
+.panel{border-radius:14px;overflow:hidden;background:var(--soft);border:1px solid var(--line)}
+.panel canvas{display:block;width:100%;height:auto}
+.cap{margin:14px 0 0;font-size:15px;color:var(--ink);text-align:center}
+.cap span{color:var(--mute);margin:0 8px}
+.again{display:flex;justify-content:center;margin-top:20px}
+</style>
+<section class="wrap" id="res">
+  <div class="panel"><canvas id="cv" role="img" aria-label="Your chart with patterns marked on it"></canvas></div>
+  <p class="cap" id="cap"></p>
+  <div class="again"><label class="btn ghost" for="file">Analyze another chart</label></div>
+
+<style>
+.found{margin-top:44px}
+.found h2{font-size:26px;font-weight:600;margin:0 0 4px}
+.found .sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg)}
+.card .top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.num{width:26px;height:26px;border-radius:50%;background:var(--g);color:#fff;font:700 13px/26px Inter;text-align:center;flex:none}
+.card h3{font-size:17px;margin:0;font-weight:600}
+.tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin-left:auto;white-space:nowrap}
+.t1{background:light-dark(#e3f3e9,#123323);color:var(--g)}.t-1{background:light-dark(#fbe7e8,#3a1618);color:var(--r)}.t0{background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.card p{margin:4px 0 8px;font-size:15px}
+.card small{color:var(--mute);font-size:13px;display:block}
+.empty{color:var(--mute);grid-column:1/-1;margin:0}
+.ltr{width:26px;height:26px;border-radius:7px;color:#fff;font:700 13px/26px Inter;text-align:center;flex:none}
+</style>
+  <div class="found">
+    <h2>Chart patterns</h2>
+    <p class="sub">Only patterns that pass strict textbook rules are marked. Numbers match the labels on the chart.</p>
+    <div class="cards" id="cards"></div>
+  </div>
+  <div class="found" style="margin-top:36px">
+    <h2>Candlestick patterns (last 20 candles)</h2>
+    <p class="sub">Letters match the small marks above or below the candles on the chart.</p>
+    <div class="cards" id="ccards"></div>
+  </div>
+</section>
+
+<style>
+footer{margin-top:56px;background:var(--soft);border-top:1px solid var(--line);padding:28px 0 40px;font-size:14px;color:var(--mute)}
+footer b{color:var(--ink)}
+footer p{margin:0 0 10px;max-width:90ch}
+</style>
+<footer>
+  <div class="wrap">
+    <p><b>Please do not consider this as a recommendation to buy or sell.</b> This tool is for educational purposes only. Patterns are found automatically from the shape of the candles in your screenshot and can be wrong or incomplete. Past patterns do not guarantee future price moves. Trading and investing involve risk, including the loss of capital.</p>
+    <p>Your screenshot stays on your device: everything runs inside your browser and nothing is uploaded.</p>
+  </div>
+</footer>
+
+<script>
+var CR = (function () {
+  // ---------- 1. Read candles from pixels ----------
+  function cls(r, g, b) {
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx < 70) return 0;
+    var d = mx - mn, s = d / mx;
+    if (s < 0.3 || d < 40) return 0;
+    var h;
+    if (mx === r) h = 60 * (((g - b) / d) % 6);
+    else if (mx === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+    if (h < 0) h += 360;
+    if (h >= 75 && h <= 200) return 1;      // green / teal = up candle
+    if (h >= 330 || h <= 20) return 2;      // red = down candle
+    return 0;
+  }
+
+  function readCandles(img) {
+    var w = img.width, h = img.height, px = img.data, n = w * h;
+    var m = new Uint8Array(n);
+    var qc = {}, bgK = 0, bgN = 0;
+    for (var i = 0, j = 0; i < n; i++, j += 4) {
+      if (px[j + 3] > 128) m[i] = cls(px[j], px[j + 1], px[j + 2]);
+      if ((i & 7) === 0) { var q0 = (px[j] >> 3) << 10 | (px[j + 1] >> 3) << 5 | (px[j + 2] >> 3); qc[q0] = (qc[q0] || 0) + 1; if (qc[q0] > bgN) { bgN = qc[q0]; bgK = q0; } }
+    }
+    function isBg(k) { var j = k * 4; return ((px[j] >> 3) << 10 | (px[j + 1] >> 3) << 5 | (px[j + 2] >> 3)) === bgK; }
+    var par = new Int32Array(n).fill(-1);
+    function f(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+    function u(a, b) { a = f(a); b = f(b); if (a !== b) par[b] = a; }
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var k = y * w + x, c = m[k]; if (!c) continue;
+      par[k] = k;
+      if (x > 0 && m[k - 1] === c) u(k - 1, k);
+      // join to the pixel above; bridge small gaps, longer ones only across a drawn line (not background)
+      for (var dd = 1; dd <= 6 && y - dd >= 0; dd++) {
+        var q = k - dd * w;
+        if (m[q] === c) { u(q, k); break; }
+        if (m[q] || (dd > 2 && isBg(q))) break;
+      }
+    }
+    var comps = {};
+    for (var k2 = 0; k2 < n; k2++) {
+      if (par[k2] < 0) continue;
+      var r0 = f(k2), x2 = k2 % w, y2 = (k2 / w) | 0, cp = comps[r0];
+      if (!cp) cp = comps[r0] = { id: r0, c: m[k2], x0: x2, x1: x2, y0: y2, y1: y2, n: 0 };
+      if (x2 < cp.x0) cp.x0 = x2; if (x2 > cp.x1) cp.x1 = x2;
+      if (y2 < cp.y0) cp.y0 = y2; if (y2 > cp.y1) cp.y1 = y2; cp.n++;
+    }
+    var all = Object.keys(comps).map(function (key) { var c = comps[key]; c.w = c.x1 - c.x0 + 1; c.h = c.y1 - c.y0 + 1; return c; });
+    // typical candle width = most common component width
+    var hist = {};
+    all.forEach(function (c) { if (c.h >= 2 && c.w <= 60) hist[c.w] = (hist[c.w] || 0) + 1; });
+    var W = 0, best = 0;
+    for (var key in hist) { var s3 = (hist[key] || 0) + 0.5 * ((hist[+key - 1] || 0) + (hist[+key + 1] || 0)); if (s3 > best) { best = s3; W = +key; } }
+    if (!W) return { error: 'No green/red candles found.' };
+    var tol = Math.max(1, Math.round(W * 0.2));
+    var fit = all.filter(function (c) { return Math.abs(c.w - W) <= tol; });
+    var cs = fit.map(function (c) { return (c.x0 + c.x1) / 2; }).sort(function (a, b) { return a - b; });
+    var dh = {};
+    for (var i3 = 1; i3 < cs.length; i3++) { var df = Math.round(cs[i3] - cs[i3 - 1]); if (df >= Math.max(1, W * 0.6)) dh[df] = (dh[df] || 0) + 1; }
+    var S = 0; best = 0;
+    for (var kk in dh) { var s4 = dh[kk] + 0.5 * ((dh[+kk - 1] || 0) + (dh[+kk + 1] || 0)); if (s4 > best) { best = s4; S = +kk; } }
+    if (!S) S = W + 1;
+    function measure(c, xa, xb) {
+      var y0 = -1, y1 = -1, bt = -1, bb = -1, ww = xb - xa + 1, need = ww >= 3 ? Math.max(2, Math.ceil(ww * 0.6)) : 1, cnt = 0;
+      for (var yy = c.y0; yy <= c.y1; yy++) {
+        var rc = 0;
+        for (var xx = xa; xx <= xb; xx++) { var kq = yy * w + xx; if (par[kq] >= 0 && f(kq) === c.id) rc++; }
+        if (!rc) continue; cnt += rc;
+        if (y0 < 0) y0 = yy; y1 = yy;
+        if (rc >= need) { if (bt < 0) bt = yy; bb = yy; }
+      }
+      if (y0 < 0) return null;
+      if (bt < 0) { bt = bb = Math.round((y0 + y1) / 2); }
+      return { c: c.c, x0: xa, x1: xb, y0: y0, y1: y1, bt: bt, bb: bb, n: cnt };
+    }
+    var cand = [];
+    all.forEach(function (c) {
+      if (Math.abs(c.w - W) <= tol) { var r = measure(c, c.x0, c.x1); if (r) cand.push(r); return; }
+      if (c.w > W && S > W) {   // same-colour candles touching each other
+        var k = Math.round((c.w - W) / S) + 1;
+        if (k >= 2 && k <= 12 && Math.abs(c.w - ((k - 1) * S + W)) <= 2)
+          for (var j2 = 0; j2 < k; j2++) { var xa = c.x0 + j2 * S, r2 = measure(c, xa, Math.min(c.x1, xa + W - 1)); if (r2) cand.push(r2); }
+      }
+    });
+    // drop volume bars: many bars ending on the same bottom line
+    var bh = {};
+    cand.forEach(function (c) { bh[c.y1] = (bh[c.y1] || 0) + 1; });
+    var by = -1, bc = 0;
+    for (var yk in bh) { var t = (bh[yk] || 0) + (bh[+yk - 1] || 0) + (bh[+yk + 1] || 0); if (t > bc) { bc = t; by = +yk; } }
+    if (bc >= Math.max(8, cand.length * 0.15) && by > h * 0.45)
+      cand = cand.filter(function (c) { return Math.abs(c.y1 - by) > 1; });
+    if (!cand.length) return { error: 'No candles found.' };
+    // one candle per x slot
+    var xmin = Math.min.apply(null, cand.map(function (c) { return (c.x0 + c.x1) / 2; }));
+    var slots = {};
+    cand.forEach(function (c) { var sI = Math.round(((c.x0 + c.x1) / 2 - xmin) / S); (slots[sI] = slots[sI] || []).push(c); });
+    var keys = Object.keys(slots).map(Number).sort(function (a, b) { return a - b; });
+    var pick = {};
+    keys.forEach(function (sI) { pick[sI] = slots[sI].slice().sort(function (a, b) { return b.n - a.n; })[0]; });
+    keys.forEach(function (sI) {
+      if (slots[sI].length < 2) return;
+      var mids = [];
+      for (var o = -5; o <= 5; o++) if (o && pick[sI + o]) mids.push((pick[sI + o].y0 + pick[sI + o].y1) / 2);
+      if (!mids.length) return;
+      mids.sort(function (a, b) { return a - b; });
+      var med = mids[mids.length >> 1];
+      pick[sI] = slots[sI].slice().sort(function (a, b) { return Math.abs((a.y0 + a.y1) / 2 - med) - Math.abs((b.y0 + b.y1) / 2 - med); })[0];
+    });
+    // longest run of slots without big holes
+    var runs = [], cur = [keys[0]];
+    for (var i4 = 1; i4 < keys.length; i4++) { if (keys[i4] - keys[i4 - 1] <= 4) cur.push(keys[i4]); else { runs.push(cur); cur = [keys[i4]]; } }
+    runs.push(cur);
+    runs.sort(function (a, b) { return b.length - a.length; });
+    var bars = runs[0].map(function (sI) {
+      var c = pick[sI], up = c.c === 1;
+      return { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, up: up,
+        o: h - (up ? c.bb : c.bt), c: h - (up ? c.bt : c.bb), hi: h - c.y0, lo: h - c.y1 };
+    });
+    return { bars: bars, W: W, S: S, volumeRemoved: by > 0 && bc >= 8 };
+  }
+
+  // ---------- 2. Indicators ----------
+  function ema(a, p) { var o = new Array(a.length).fill(null); if (a.length < p) return o; var s = 0; for (var i = 0; i < p; i++) s += a[i]; o[p - 1] = s / p; var k = 2 / (p + 1); for (var j = p; j < a.length; j++) o[j] = o[j - 1] + (a[j] - o[j - 1]) * k; return o; }
+  function sma(a, p) { var o = new Array(a.length).fill(null), s = 0; for (var i = 0; i < a.length; i++) { s += a[i]; if (i >= p) s -= a[i - p]; if (i >= p - 1) o[i] = s / p; } return o; }
+  function rma(a, p) { var o = new Array(a.length).fill(null); if (a.length < p) return o; var s = 0; for (var i = 0; i < p; i++) s += a[i]; o[p - 1] = s / p; for (var j = p; j < a.length; j++) o[j] = (o[j - 1] * (p - 1) + a[j]) / p; return o; }
+  function rsi(c, p) { var g = [0], l = [0]; for (var i = 1; i < c.length; i++) { var d = c[i] - c[i - 1]; g.push(Math.max(d, 0)); l.push(Math.max(-d, 0)); } var ag = rma(g.slice(1), p), al = rma(l.slice(1), p); var o = [null]; for (var j = 0; j < ag.length; j++) o.push(ag[j] == null ? null : al[j] === 0 ? 100 : 100 - 100 / (1 + ag[j] / al[j])); return o; }
+  function last(a, back) { back = back || 0; var v = a[a.length - 1 - back]; return v == null ? null : v; }
+
+  function analyse(bars) {
+    var O = bars.map(function (b) { return b.o; }), H = bars.map(function (b) { return b.hi; }), L = bars.map(function (b) { return b.lo; }), C = bars.map(function (b) { return b.c; });
+    var N = C.length, close = C[N - 1];
+    var e20 = ema(C, 20), e50 = ema(C, 50), e100 = ema(C, 100), e200 = ema(C, 200);
+    var e12 = ema(C, 12), e26 = ema(C, 26), macd = C.map(function (_, i) { return e12[i] == null || e26[i] == null ? null : e12[i] - e26[i]; });
+    var mv = macd.filter(function (v) { return v != null; }), sg = ema(mv, 9), sig = new Array(N - mv.length).fill(null).concat(sg);
+    var hist = macd.map(function (v, i) { return v == null || sig[i] == null ? null : v - sig[i]; });
+    var r14 = rsi(C, 14);
+    var kRaw = C.map(function (c, i) { if (i < 13) return null; var hh = Math.max.apply(null, H.slice(i - 13, i + 1)), ll = Math.min.apply(null, L.slice(i - 13, i + 1)); return hh === ll ? 50 : 100 * (c - ll) / (hh - ll); });
+    var kv = kRaw.filter(function (v) { return v != null; }), kS = sma(kv, 3), dS = sma(kS.map(function (v) { return v == null ? 0 : v; }), 3);
+    var tr = C.map(function (_, i) { return i ? Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1])) : H[i] - L[i]; });
+    var pdm = C.map(function (_, i) { if (!i) return 0; var u = H[i] - H[i - 1], d = L[i - 1] - L[i]; return u > d && u > 0 ? u : 0; });
+    var ndm = C.map(function (_, i) { if (!i) return 0; var u = H[i] - H[i - 1], d = L[i - 1] - L[i]; return d > u && d > 0 ? d : 0; });
+    var atr14 = rma(tr, 14), pdi = rma(pdm, 14), ndi = rma(ndm, 14);
+    // Supertrend 10,3
+    var atr10 = rma(tr, 10), st = null, dir = 1, fu = null, fl = null;
+    for (var i = 0; i < N; i++) {
+      if (atr10[i] == null) continue;
+      var mid = (H[i] + L[i]) / 2, bu = mid + 3 * atr10[i], bl = mid - 3 * atr10[i];
+      fu = fu == null || bu < fu || C[i - 1] > fu ? bu : fu;
+      fl = fl == null || bl > fl || C[i - 1] < fl ? bl : fl;
+      if (st == null) dir = C[i] > fu ? 1 : -1; else if (dir === 1 && C[i] < fl) dir = -1; else if (dir === -1 && C[i] > fu) dir = 1;
+      st = dir === 1 ? fl : fu;
+    }
+    var sm20 = sma(C, 20);
+    var wr = N >= 14 ? -100 * (Math.max.apply(null, H.slice(-14)) - close) / ((Math.max.apply(null, H.slice(-14)) - Math.min.apply(null, L.slice(-14))) || 1) : null;
+    var roc = N > 10 ? close - C[N - 11] : null;
+    var pats = patterns(O, H, L, C);
+
+    var P = [];
+    function add(name, val) { P.push({ name: name, v: val }); } // v: 1 bull, -1 bear, 0 neutral, null n/a
+    function cmp(a, b) { return a == null || b == null ? null : a > b ? 1 : a < b ? -1 : 0; }
+    add('Price above 20 EMA', cmp(close, last(e20)));
+    add('Price above 50 EMA', cmp(close, last(e50)));
+    add('Price above 100 EMA', cmp(close, last(e100)));
+    add('Price above 200 EMA', cmp(close, last(e200)));
+    add('20 EMA above 50 EMA', cmp(last(e20), last(e50)));
+    add('50 EMA above 200 EMA', cmp(last(e50), last(e200)));
+    add('20 EMA rising (vs 5 candles ago)', cmp(last(e20), last(e20, 5)));
+    add('MACD (12,26) above zero', cmp(last(macd), 0));
+    add('MACD above signal line', cmp(last(macd), last(sig)));
+    add('MACD histogram rising', cmp(last(hist), last(hist, 1)));
+    add('RSI (14) above 50', cmp(last(r14), 50));
+    add('RSI (14) rising (vs 5 candles ago)', cmp(last(r14), last(r14, 5)));
+    add('Stochastic (14,3) %K above %D', kS.length && last(kS) != null && dS.length > 4 ? cmp(last(kS), last(dS)) : null);
+    add('+DI above −DI (14)', cmp(last(pdi), last(ndi)));
+    add('Price above Supertrend (10,3)', st == null ? null : cmp(close, st));
+    add('Price above Bollinger middle band (20)', cmp(close, last(sm20)));
+    add('Williams %R (14) above −50', wr == null ? null : cmp(wr, -50));
+    add('Rate of change (10) positive', roc == null ? null : cmp(roc, 0));
+    var hh10 = N >= 20 ? [Math.max.apply(null, H.slice(-10)), Math.max.apply(null, H.slice(-20, -10)), Math.min.apply(null, L.slice(-10)), Math.min.apply(null, L.slice(-20, -10))] : null;
+    add('Higher highs and higher lows (last 10 vs prior 10)', hh10 == null ? null : hh10[0] > hh10[1] && hh10[2] > hh10[3] ? 1 : hh10[0] < hh10[1] && hh10[2] < hh10[3] ? -1 : 0);
+    var recent = pats.filter(function (p) { return p.i >= N - 3 && p.bias; });
+    var net = recent.reduce(function (s, p) { return s + p.bias; }, 0);
+    add('Candlestick signal in last 3 candles', recent.length ? (net > 0 ? 1 : net < 0 ? -1 : 0) : 0);
+    var bull = P.filter(function (p) { return p.v === 1; }).length, bear = P.filter(function (p) { return p.v === -1; }).length;
+    var used = bull + bear;
+    return {
+      N: N, params: P, bull: bull, bear: bear, neutral: P.filter(function (p) { return p.v === 0; }).length, na: P.filter(function (p) { return p.v == null; }).length,
+      prob: used ? Math.round(100 * bull / used) : null, patterns: pats, structure: structure(O, H, L, C, e20, e50),
+      lines: { e20: e20, e50: e50 }
+    };
+  }
+
+  // ---------- 3. Candlestick patterns ----------
+  function patterns(O, H, L, C) {
+    var out = [], N = C.length;
+    function body(i) { return Math.abs(C[i] - O[i]); }
+    function rng(i) { return H[i] - L[i]; }
+    function up(i) { return C[i] > O[i]; }
+    function dn(i) { return C[i] < O[i]; }
+    function upW(i) { return H[i] - Math.max(O[i], C[i]); }
+    function loW(i) { return Math.min(O[i], C[i]) - L[i]; }
+    function add(i, name, code, bias, len) { out.push({ i: i, name: name, code: code, bias: bias, len: len }); }
+    for (var i = 1; i < N; i++) {
+      var a0 = Math.max(0, i - 10), ab = 0, ar = 0;
+      for (var j = a0; j < i; j++) { ab += body(j); ar += rng(j); }
+      ab /= (i - a0); ar /= (i - a0);
+      var b = body(i), r = rng(i) || 1e-9;
+      var downT = i >= 6 && C[i - 1] < C[i - 6], upT = i >= 6 && C[i - 1] > C[i - 6];
+      // three-candle
+      if (i >= 2) {
+        var k = i - 2, m = i - 1;
+        if (dn(k) && body(k) >= ab && body(m) <= 0.5 * body(k) && up(i) && C[i] > (O[k] + C[k]) / 2 && Math.max(O[m], C[m]) <= C[k] + 0.25 * body(k)) add(i, 'Morning Star', 'MS', 1, 3);
+        if (up(k) && body(k) >= ab && body(m) <= 0.5 * body(k) && dn(i) && C[i] < (O[k] + C[k]) / 2 && Math.min(O[m], C[m]) >= C[k] - 0.25 * body(k)) add(i, 'Evening Star', 'ES', -1, 3);
+        if (up(k) && up(m) && up(i) && C[m] > C[k] && C[i] > C[m] && O[m] >= O[k] && O[m] <= C[k] && O[i] >= O[m] && O[i] <= C[m] && [k, m, i].every(function (q) { return body(q) >= 0.6 * ab && upW(q) <= 0.35 * body(q); })) add(i, 'Three White Soldiers', '3WS', 1, 3);
+        if (dn(k) && dn(m) && dn(i) && C[m] < C[k] && C[i] < C[m] && O[m] <= O[k] && O[m] >= C[k] && O[i] <= O[m] && O[i] >= C[m] && [k, m, i].every(function (q) { return body(q) >= 0.6 * ab && loW(q) <= 0.35 * body(q); })) add(i, 'Three Black Crows', '3BC', -1, 3);
+      }
+      // two-candle
+      var p = i - 1;
+      if (dn(p) && up(i) && O[i] <= C[p] && C[i] >= O[p] && b > body(p)) add(i, 'Bullish Engulfing', 'BuE', 1, 2);
+      else if (up(p) && dn(i) && O[i] >= C[p] && C[i] <= O[p] && b > body(p)) add(i, 'Bearish Engulfing', 'BeE', -1, 2);
+      if (dn(p) && body(p) >= ab && up(i) && O[i] >= C[p] && C[i] <= O[p] && b < 0.6 * body(p)) add(i, 'Bullish Harami', 'BuH', 1, 2);
+      if (up(p) && body(p) >= ab && dn(i) && O[i] <= C[p] && C[i] >= O[p] && b < 0.6 * body(p)) add(i, 'Bearish Harami', 'BeH', -1, 2);
+      if (dn(p) && body(p) >= ab && up(i) && O[i] <= C[p] && C[i] > (O[p] + C[p]) / 2 && C[i] < O[p]) add(i, 'Piercing Line', 'PL', 1, 2);
+      if (up(p) && body(p) >= ab && dn(i) && O[i] >= C[p] && C[i] < (O[p] + C[p]) / 2 && C[i] > O[p]) add(i, 'Dark Cloud Cover', 'DCC', -1, 2);
+      if (downT && dn(p) && up(i) && Math.abs(L[i] - L[p]) <= 0.05 * ar) add(i, 'Tweezer Bottom', 'TB', 1, 2);
+      if (upT && up(p) && dn(i) && Math.abs(H[i] - H[p]) <= 0.05 * ar) add(i, 'Tweezer Top', 'TT', -1, 2);
+      // one-candle
+      if (r < 0.3 * ar) continue;
+      if (b <= 0.1 * r) { add(i, 'Doji', 'D', 0, 1); continue; }
+      if (loW(i) >= 2 * b && upW(i) <= 0.6 * b + 0.05 * r) { if (downT) add(i, 'Hammer', 'H', 1, 1); else if (upT) add(i, 'Hanging Man', 'HM', -1, 1); continue; }
+      if (upW(i) >= 2 * b && loW(i) <= 0.6 * b + 0.05 * r) { if (downT) add(i, 'Inverted Hammer', 'IH', 1, 1); else if (upT) add(i, 'Shooting Star', 'SS', -1, 1); continue; }
+      if (b >= 0.9 * r && b >= 1.3 * ab) { add(i, up(i) ? 'Bullish Marubozu' : 'Bearish Marubozu', up(i) ? 'BuM' : 'BeM', up(i) ? 1 : -1, 1); continue; }
+      if (b <= 0.3 * r && upW(i) >= b && loW(i) >= b) add(i, 'Spinning Top', 'ST', 0, 1);
+    }
+    return out;
+  }
+
+  // ---------- 4. Chart structure ----------
+  function structure(O, H, L, C, e20, e50) {
+    var N = C.length, out = [], close = C[N - 1];
+    var span = Math.max.apply(null, H) - Math.min.apply(null, L) || 1;
+    var a = e20[N - 1], b = e50[N - 1];
+    if (a != null && b != null) {
+      var slope = a - e20[N - 6];
+      out.push(a > b && slope > 0 ? { t: 'Uptrend', d: '20 EMA above 50 EMA and rising', bias: 1 } : a < b && slope < 0 ? { t: 'Downtrend', d: '20 EMA below 50 EMA and falling', bias: -1 } : { t: 'Sideways / transition', d: '20 and 50 EMA not aligned in one direction', bias: 0 });
+    }
+    var piv = 3, sh = [], sl = [];
+    for (var i = piv; i < N - piv; i++) {
+      var isH = true, isL = true;
+      for (var j = i - piv; j <= i + piv; j++) { if (j === i) continue; if (H[j] >= H[i]) isH = false; if (L[j] <= L[i]) isL = false; }
+      if (isH) sh.push(i); if (isL) sl.push(i);
+    }
+    var tol = 0.03 * span;
+    if (sh.length >= 2) {
+      var h1 = sh[sh.length - 2], h2 = sh[sh.length - 1];
+      if (h2 - h1 >= 5 && Math.abs(H[h1] - H[h2]) <= tol && N - h2 <= 25) {
+        var neck = Math.min.apply(null, L.slice(h1, h2 + 1));
+        out.push({ t: close < neck ? 'Double Top (confirmed)' : 'Possible Double Top', d: close < neck ? 'Price has closed below the neckline' : 'Two similar highs; neckline not yet broken', bias: -1, i: [h1, h2] });
+      }
+    }
+    if (sl.length >= 2) {
+      var l1 = sl[sl.length - 2], l2 = sl[sl.length - 1];
+      if (l2 - l1 >= 5 && Math.abs(L[l1] - L[l2]) <= tol && N - l2 <= 25) {
+        var nk = Math.max.apply(null, H.slice(l1, l2 + 1));
+        out.push({ t: close > nk ? 'Double Bottom (confirmed)' : 'Possible Double Bottom', d: close > nk ? 'Price has closed above the neckline' : 'Two similar lows; neckline not yet broken', bias: 1, i: [l1, l2] });
+      }
+    }
+    if (N > 21) {
+      var hh = Math.max.apply(null, H.slice(N - 21, N - 1)), ll = Math.min.apply(null, L.slice(N - 21, N - 1));
+      if (close > hh) out.push({ t: '20-candle breakout', d: 'Last close is above the highest high of the previous 20 candles', bias: 1 });
+      else if (close < ll) out.push({ t: '20-candle breakdown', d: 'Last close is below the lowest low of the previous 20 candles', bias: -1 });
+      else if ((hh - ll) < 0.25 * span) out.push({ t: 'Tight range', d: 'Last 20 candles are moving in a narrow band', bias: 0 });
+    }
+    var res = sh.filter(function (i) { return H[i] > close; }).map(function (i) { return H[i]; }).sort(function (x, y) { return x - y; })[0];
+    var sup = sl.filter(function (i) { return L[i] < close; }).map(function (i) { return L[i]; }).sort(function (x, y) { return y - x; })[0];
+    return { items: out, res: res == null ? null : res, sup: sup == null ? null : sup };
+  }
+
+  return { readCandles: readCandles, analyse: analyse };
+})();
+
+
+var CP = (function () {
+  function median(a) { var b = a.slice().sort(function (x, y) { return x - y; }); return b.length ? b[b.length >> 1] : 0; }
+  function lsq(pts) { // pts [{i,p}] -> {m,c}
+    var n = pts.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    pts.forEach(function (q) { sx += q.i; sy += q.p; sxx += q.i * q.i; sxy += q.i * q.p; });
+    var d = n * sxx - sx * sx; if (!d) return { m: 0, c: sy / n };
+    var m = (n * sxy - sx * sy) / d; return { m: m, c: (sy - m * sx) / n };
+  }
+  function at(l, t) { return l.m * t + l.c; }
+
+  function zigzag(H, L, thr) {
+    var piv = [], dir = 0, hi = H[0], lo = L[0], hiI = 0, loI = 0;
+    for (var i = 1; i < H.length; i++) {
+      if (H[i] > hi) { hi = H[i]; hiI = i; }
+      if (L[i] < lo) { lo = L[i]; loI = i; }
+      if (dir >= 0 && hi - L[i] >= thr && hiI < i && (dir === 1 || hiI > loI)) {
+        if (dir === 0) piv.push({ i: loI, p: lo, t: 'L' });
+        piv.push({ i: hiI, p: hi, t: 'H' }); dir = -1; lo = L[i]; loI = i; hi = H[i]; hiI = i; continue;
+      }
+      if (dir <= 0 && H[i] - lo >= thr && loI < i && (dir === -1 || loI > hiI)) {
+        if (dir === 0) piv.push({ i: hiI, p: hi, t: 'H' });
+        piv.push({ i: loI, p: lo, t: 'L' }); dir = 1; hi = H[i]; hiI = i; lo = L[i]; loI = i; continue;
+      }
+      if (dir === 1 && L[i] < lo) { lo = L[i]; loI = i; }
+    }
+    // tidy: enforce alternation keeping the more extreme point
+    var out = [];
+    piv.forEach(function (p) {
+      var q = out[out.length - 1];
+      if (q && q.t === p.t) { if ((p.t === 'H' && p.p > q.p) || (p.t === 'L' && p.p < q.p)) out[out.length - 1] = p; }
+      else out.push(p);
+    });
+    return out;
+  }
+
+  var INFO = {
+    'Rising channel': [1, 'Price is climbing inside two parallel lines.'],
+    'Falling channel': [-1, 'Price is sliding inside two parallel lines.'],
+    'Rectangle (range)': [0, 'Price keeps bouncing between a flat ceiling and a flat floor.'],
+    'Ascending triangle': [1, 'Flat ceiling with rising lows: buyers are stepping in higher each time.'],
+    'Descending triangle': [-1, 'Flat floor with falling highs: sellers are pressing lower each time.'],
+    'Symmetrical triangle': [0, 'Lower highs and higher lows: price is coiling before a bigger move.'],
+    'Rising wedge': [-1, 'Both lines rise but squeeze together: the up-move is losing strength.'],
+    'Falling wedge': [1, 'Both lines fall but squeeze together: the down-move is losing strength.'],
+    'Broadening formation': [0, 'Higher highs and lower lows: swings are getting wider and riskier.'],
+    'Bull flag': [1, 'A sharp rise (the pole) followed by a short, gentle pause: often a continuation of the rise.'],
+    'Bear flag': [-1, 'A sharp fall (the pole) followed by a short, gentle pause: often a continuation of the fall.'],
+    'Bull pennant': [1, 'A sharp rise followed by a small, tightening triangle.'],
+    'Bear pennant': [-1, 'A sharp fall followed by a small, tightening triangle.'],
+    'Double top': [-1, 'Two peaks at about the same level after a rise: price failed twice at the same ceiling.'],
+    'Double bottom': [1, 'Two lows at about the same level after a fall: price held twice at the same floor.'],
+    'Triple top': [-1, 'Three peaks at about the same level: a strong ceiling.'],
+    'Triple bottom': [1, 'Three lows at about the same level: a strong floor.'],
+    'Head and shoulders': [-1, 'A higher peak (head) between two lower, similar peaks (shoulders) after a rise: a classic top.'],
+    'Inverse head and shoulders': [1, 'A deeper low (head) between two higher, similar lows (shoulders) after a fall: a classic bottom.'],
+    'Cup and handle': [1, 'A rounded U-shaped base followed by a small pullback (the handle) near the old high.']
+  };
+  // higher = preferred when two patterns overlap
+  var PRIORITY = { 'Head and shoulders': 9, 'Inverse head and shoulders': 9, 'Triple top': 8, 'Triple bottom': 8, 'Cup and handle': 8,
+    'Double top': 7, 'Double bottom': 7, 'Bull flag': 6, 'Bear flag': 6, 'Bull pennant': 6, 'Bear pennant': 6, 'Broadening formation': 3 };
+
+  function find(bars) {
+    var N = bars.length;
+    var O = bars.map(function (b) { return b.o; }), C = bars.map(function (b) { return b.c; });
+    var H = bars.map(function (b) { return b.hi; }), L = bars.map(function (b) { return b.lo; });
+    var mr = median(H.map(function (h, i) { return h - L[i]; })) || 1;
+    var span = Math.max.apply(null, H) - Math.min.apply(null, L) || 1;
+    var small = zigzag(H, L, Math.max(1.8 * mr, 0.025 * span));
+    var large = zigzag(H, L, Math.max(3.5 * mr, 0.06 * span));
+    function hiOf(a, b) { var m = -Infinity; for (var t = Math.max(0, a); t <= Math.min(N - 1, b); t++) m = Math.max(m, H[t]); return m; }
+    function loOf(a, b) { var m = Infinity; for (var t = Math.max(0, a); t <= Math.min(N - 1, b); t++) m = Math.min(m, L[t]); return m; }
+    var cand = [];
+    function push(c) { c.bias = INFO[c.name][0]; c.what = INFO[c.name][1]; c.pri = PRIORITY[c.name] || 5; cand.push(c); }
+
+    // ---------- trendline patterns: every swing in the window must touch its line ----------
+    function lines(piv, scale) {
+      for (var s = 0; s + 4 < piv.length; s++) for (var n = 5; n <= 9 && s + n <= piv.length; n++) {
+        var w = piv.slice(s, s + n), a = w[0].i, b = w[n - 1].i, len = b - a;
+        if (len < 12) continue;
+        var hs = w.filter(function (p) { return p.t === 'H'; }), ls = w.filter(function (p) { return p.t === 'L'; });
+        var U = lsq(hs), D = lsq(ls);
+        var wa = at(U, a) - at(D, a), wb = at(U, b) - at(D, b), avgW = (wa + wb) / 2;
+        if (wa <= 0 || wb <= 0 || avgW < 3 * mr) continue;
+        var tol = Math.max(0.5 * mr, 0.10 * avgW);
+        var eU = Math.max.apply(null, hs.map(function (p) { return Math.abs(p.p - at(U, p.i)); }));
+        var eD = Math.max.apply(null, ls.map(function (p) { return Math.abs(p.p - at(D, p.i)); }));
+        if (eU > tol || eD > tol) continue;
+        var ok = true;
+        for (var t = a; t <= b && ok; t++) {
+          if (C[t] > at(U, t) + 0.5 * tol || C[t] < at(D, t) - 0.5 * tol) ok = false;
+          if (H[t] > at(U, t) + 1.5 * tol || L[t] < at(D, t) - 1.5 * tol) ok = false;
+        }
+        if (!ok) continue;
+        var du = U.m * len, dl = D.m * len, flat = 0.2 * avgW, name = null;
+        var upU = du > flat, dnU = du < -flat, upD = dl > flat, dnD = dl < -flat, fU = !upU && !dnU, fD = !upD && !dnD;
+        var fT = 0.12 * avgW, fUt = Math.abs(du) < fT, fDt = Math.abs(dl) < fT;
+        if (wb < 0.7 * wa) {
+          if (fUt && dl > 2 * fT) name = 'Ascending triangle';
+          else if (fDt && du < -2 * fT) name = 'Descending triangle';
+          else if (dnU && upD && !fUt && !fDt) name = 'Symmetrical triangle';
+          else if (upU && upD) name = 'Rising wedge';
+          else if (dnU && dnD) name = 'Falling wedge';
+        } else if (wb > 1.45 * wa) {
+          name = null;   // broadening shapes are too unreliable to mark
+        } else {
+          if (fU && fD) name = 'Rectangle (range)';
+          else if (upU && upD) name = 'Rising channel';
+          else if (dnU && dnD) name = 'Falling channel';
+        }
+        if (!name) continue;
+        if (/Falling|Descending/.test(name) && w[0].t !== 'H') continue;   // a falling pattern starts from a swing high
+        if (/Rising|Ascending/.test(name) && w[0].t !== 'L') continue;     // a rising pattern starts from a swing low
+        if (n < 6 && !/Rectangle/.test(name)) continue;   // need 3 touches on one line and 2+ on the other
+        var fit = 1 - (eU + eD) / (2 * tol);   // 0..1
+        push({ name: name, kind: 'lines', a: a, b: b, up: U, dn: D, tU: hs.map(function (p) { return p.i; }), tD: ls.map(function (p) { return p.i; }),
+          touches: n, swings: n, q: 0.6 + 0.4 * fit, score: n * Math.sqrt(len) * (0.6 + 0.4 * fit) });
+      }
+    }
+    lines(small, 's'); lines(large, 'l');
+
+    // ---------- flags and pennants ----------
+    for (var e = 4; e < N - 5; e++) for (var dir = -1; dir <= 1; dir += 2) {
+      // pole ends at e: a fast, near-straight move
+      var bestPole = null;
+      for (var pl = 3; pl <= 15 && e - pl >= 0; pl++) {
+        var s0 = e - pl, mv = dir > 0 ? H[e] - L[s0] : H[s0] - L[e];
+        if (mv < 6 * mr || mv < 0.12 * span || mv / pl < 0.9 * mr) continue;
+        var ext = true;
+        for (var t2 = s0; t2 <= e; t2++) if (dir > 0 ? (H[t2] > H[e] || L[t2] < L[s0]) : (L[t2] < L[e] || H[t2] > H[s0])) { ext = false; break; }
+        if (ext && (!bestPole || mv > bestPole.mv)) bestPole = { s: s0, mv: mv };
+      }
+      if (!bestPole) continue;
+      var best = null;
+      for (var f = e + 5; f <= Math.min(N - 1, e + 20); f++) {
+        var hp = [], lp = [], okF = true;
+        for (var t3 = e; t3 <= f; t3++) {
+          if (dir > 0 ? (H[t3] > H[e] + 0.3 * mr || L[t3] < H[e] - 0.5 * bestPole.mv) : (L[t3] < L[e] - 0.3 * mr || H[t3] > L[e] + 0.5 * bestPole.mv)) { okF = false; break; }
+          hp.push({ i: t3, p: H[t3] }); lp.push({ i: t3, p: L[t3] });
+        }
+        if (!okF) break;
+        var Uf = lsq(hp), Df = lsq(lp);
+        Uf.c += Math.max.apply(null, hp.map(function (q) { return q.p - at(Uf, q.i); }));
+        Df.c += Math.min.apply(null, lp.map(function (q) { return q.p - at(Df, q.i); }));
+        var w0 = at(Uf, e) - at(Df, e), w1 = at(Uf, f) - at(Df, f), wm = (w0 + w1) / 2;
+        if (w1 <= 0 || wm > 0.5 * bestPole.mv || wm < 1.5 * mr) continue;
+        var ln = f - e, slopeU = Uf.m * ln, slopeD = Df.m * ln, kind = null;
+        // the pause must drift against the pole or sideways, never with it
+        var mid = (slopeU + slopeD) / 2, against = dir > 0 ? (mid <= 0.1 * wm && slopeU <= 0.25 * wm) : (mid >= -0.1 * wm && slopeD >= -0.25 * wm);
+        if (w1 < 0.75 * w0 && w0 > 0 && against && slopeU <= 0.1 * wm && slopeD >= -0.1 * wm) kind = 'pennant';
+        else if (w1 >= 0.75 * w0 && w1 <= 1.5 * w0 && against) kind = 'flag';
+        if (!kind) continue;
+        // closes must stay inside
+        var inside = true;
+        for (var t4 = e + 1; t4 <= f; t4++) if (C[t4] > at(Uf, t4) + 0.2 * mr || C[t4] < at(Df, t4) - 0.2 * mr) { inside = false; break; }
+        if (!inside) continue;
+        best = { f: f, U: Uf, D: Df, kind: kind };
+      }
+      if (best) {
+        var nm = (dir > 0 ? 'Bull ' : 'Bear ') + best.kind;
+        push({ name: nm, kind: 'flag', a: bestPole.s, b: best.f, poleS: bestPole.s, poleE: e, fs: e, up: best.U, dn: best.D, dir: dir,
+          touches: 0, swings: 0, q: 0.85, score: 9 * Math.sqrt(best.f - bestPole.s) * (bestPole.mv / mr) / 6 });
+        e += 3;
+      }
+    }
+
+    // ---------- double / triple tops and bottoms ----------
+    function tops(piv) {
+      for (var k = 1; k + 2 < piv.length; k++) {
+        var p1 = piv[k], v = piv[k + 1], p2 = piv[k + 2], before = piv[k - 1];
+        var isTop = p1.t === 'H', depth = isTop ? Math.min(p1.p, p2.p) - v.p : v.p - Math.max(p1.p, p2.p);
+        if (depth < Math.max(4 * mr, 0.12 * span) || p2.i - p1.i < 8 || v.i - p1.i < 3 || p2.i - v.i < 3) continue;
+        var look = Math.max(2 * (p2.i - p1.i), 25);
+        if (isTop ? hiOf(p1.i - look, p2.i) > Math.max(p1.p, p2.p) + 0.3 * mr : loOf(p1.i - look, p2.i) < Math.min(p1.p, p2.p) - 0.3 * mr) continue;
+        var tol = Math.max(0.8 * mr, 0.12 * depth);
+        if (Math.abs(p1.p - p2.p) > tol) continue;
+        var run = isTop ? p1.p - before.p : before.p - p1.p;   // trend leading into it
+        if (run < 1.0 * depth) continue;
+        // a third peak?
+        var p3 = piv[k + 4], v2 = piv[k + 3];
+        if (p3 && v2 && Math.abs(p3.p - p1.p) <= tol && Math.abs(p3.p - p2.p) <= tol && Math.abs(v2.p - v.p) <= 0.35 * depth && p3.i - p2.i >= 6 && v2.i - p2.i >= 3 && p3.i - v2.i >= 3 && (isTop ? hiOf(p2.i, p3.i) <= Math.max(p1.p, p2.p, p3.p) + 0.3 * mr : loOf(p2.i, p3.i) >= Math.min(p1.p, p2.p, p3.p) - 0.3 * mr)) {
+          push({ name: isTop ? 'Triple top' : 'Triple bottom', kind: 'pts', a: p1.i, b: p3.i, pts: [p1, v, p2, v2, p3],
+            neck: { m: 0, c: isTop ? Math.min(v.p, v2.p) : Math.max(v.p, v2.p) }, touches: 3, swings: 5, q: 0.9, score: 26 * Math.sqrt(p3.i - p1.i) });
+        }
+        push({ name: isTop ? 'Double top' : 'Double bottom', kind: 'pts', a: p1.i, b: p2.i, pts: [p1, v, p2], neck: { m: 0, c: v.p },
+          touches: 2, swings: 3, q: 0.85, score: 18 * Math.sqrt(p2.i - p1.i) });
+      }
+    }
+    tops(large); tops(small);
+
+    // ---------- head and shoulders ----------
+    function hs(piv) {
+      for (var k = 1; k + 4 < piv.length; k++) {
+        var pre = piv[k - 1], s1 = piv[k], n1 = piv[k + 1], hd = piv[k + 2], n2 = piv[k + 3], s2 = piv[k + 4];
+        var top = s1.t === 'H', sg = top ? 1 : -1;
+        var neckLvl = top ? Math.max(n1.p, n2.p) : Math.min(n1.p, n2.p);
+        var hh = sg * (hd.p - neckLvl);
+        if (hh < 4 * mr) continue;
+        if (sg * (hd.p - (top ? Math.max(s1.p, s2.p) : Math.min(s1.p, s2.p))) < Math.max(1.2 * mr, 0.2 * hh)) continue;     // head stands out
+        if (sg * ((top ? Math.min(s1.p, s2.p) : Math.max(s1.p, s2.p)) - neckLvl) < 0.3 * hh) continue;                       // shoulders above neckline
+        if (Math.abs(s1.p - s2.p) > 0.4 * hh) continue;                                                                         // similar shoulders
+        var d1 = hd.i - s1.i, d2 = s2.i - hd.i; if (d1 < 3 || d2 < 3 || d1 / d2 > 2.5 || d2 / d1 > 2.5) continue;                // similar spacing
+        if (Math.abs(n1.p - n2.p) > 0.3 * hh) continue;                                                                         // neckline not too steep
+        var ln2 = s2.i - s1.i;
+        if (top ? hiOf(s1.i - ln2, s2.i) > hd.p + 0.3 * mr : loOf(s1.i - ln2, s2.i) < hd.p - 0.3 * mr) continue;                // head is the extreme
+        if (s1.i - Math.round(0.6 * ln2) < 0) continue;                                                                       // need history before it
+        var back = C[Math.max(0, s1.i - ln2)];
+        if (top ? back > neckLvl : back < neckLvl) continue;                                                                   // came from the other side of the neckline
+        if (sg * (s1.p - pre.p) < 0.5 * hh) continue;                                                                           // trend leading in
+        var nm = { m: (n2.p - n1.p) / (n2.i - n1.i), c: n1.p - (n2.p - n1.p) / (n2.i - n1.i) * n1.i };
+        push({ name: top ? 'Head and shoulders' : 'Inverse head and shoulders', kind: 'pts', a: s1.i, b: s2.i, pts: [s1, n1, hd, n2, s2], neck: nm,
+          labels: ['LS', '', 'H', '', 'RS'], touches: 5, swings: 5, q: 0.9, score: 32 * Math.sqrt(s2.i - s1.i) });
+      }
+    }
+    hs(large); hs(small);
+
+    // ---------- cup and handle ----------
+    var sh = small.filter(function (q) { return q.t === 'H'; });
+    for (var k2 = 0; k2 < sh.length; k2++) for (var k3 = k2 + 1; k3 < sh.length; k3++) {
+      var r1 = sh[k2], r2 = sh[k3];
+      if (hiOf(r1.i + 1, r2.i - 1) > Math.min(r1.p, r2.p) + 0.3 * mr) continue;
+      var bi = r1.i; for (var tt = r1.i; tt <= r2.i; tt++) if (L[tt] < L[bi]) bi = tt;
+      var bt = { i: bi, p: L[bi] };
+      var dep = Math.min(r1.p, r2.p) - bt.p, wdt = r2.i - r1.i;
+      if (wdt < 20 || dep < Math.max(5 * mr, 0.15 * span) || Math.abs(r1.p - r2.p) > 0.15 * dep) continue;
+      var pos = (bt.i - r1.i) / wdt; if (pos < 0.3 || pos > 0.7) continue;
+      // rounded: closes fit a U-shaped curve well and price spends time near the bottom
+      var S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, T0 = 0, T1 = 0, T2 = 0, cnt = 0, nearB = 0, mean = 0;
+      for (var t5 = r1.i; t5 <= r2.i; t5++) { var x = t5 - r1.i, y = C[t5]; S0++; S1 += x; S2 += x * x; S3 += x * x * x; S4 += x * x * x * x; T0 += y; T1 += x * y; T2 += x * x * y; mean += y; cnt++; if (y < bt.p + 0.3 * dep) nearB++; }
+      mean /= cnt;
+      var M = [[S4, S3, S2, T2], [S3, S2, S1, T1], [S2, S1, S0, T0]];
+      for (var c1 = 0; c1 < 3; c1++) { for (var r0 = c1 + 1; r0 < 3; r0++) { var fct = M[r0][c1] / M[c1][c1]; for (var c2 = c1; c2 < 4; c2++) M[r0][c2] -= fct * M[c1][c2]; } }
+      var qa = 0, qb = 0, qc = 0; qc = M[2][3] / M[2][2]; qb = (M[1][3] - M[1][2] * qc) / M[1][1]; qa = (M[0][3] - M[0][1] * qb - M[0][2] * qc) / M[0][0];
+      if (!(qa > 0)) continue;
+      var vxr = -qb / (2 * qa) / wdt; if (vxr < 0.3 || vxr > 0.7) continue;
+      var sse = 0, sst = 0;
+      for (var t6 = r1.i; t6 <= r2.i; t6++) { var xx = t6 - r1.i, fv = qa * xx * xx + qb * xx + qc; sse += Math.pow(C[t6] - fv, 2); sst += Math.pow(C[t6] - mean, 2); }
+      if (sst <= 0 || 1 - sse / sst < 0.75 || nearB < 0.25 * cnt) continue;
+      var quad = { a: qa, b: qb, c: qc, x0: r1.i };
+      // handle: next small swing low after the right rim, shallow and short
+      var hl = small.filter(function (p) { return p.t === 'L' && p.i > r2.i && p.i <= r2.i + Math.max(6, 0.5 * wdt); })[0];
+      if (!hl || r2.p - hl.p > 0.45 * dep || r2.p - hl.p < 1.2 * mr) continue;
+      push({ name: 'Cup and handle', kind: 'cup', a: r1.i, b: hl.i, r1: r1, bt: bt, r2: r2, hl: hl, quad: quad, neck: { m: 0, c: Math.max(r1.p, r2.p) },
+        touches: 3, swings: 3, q: 0.85, score: 30 * Math.sqrt(hl.i - r1.i) });
+    }
+
+    // breakout status: decisive close outside
+    cand.forEach(function (c) {
+      var bull = c.bias > 0, up, dn;
+      if (c.kind === 'lines' || c.kind === 'flag') { up = function (t) { return at(c.up, t); }; dn = function (t) { return at(c.dn, t); }; }
+      else { up = dn = function (t) { return at(c.neck, t); }; }
+      c.status = 'Still forming'; c.end = null;
+      for (var t = c.b + 1; t < N; t++) {
+        var cu = C[t] > up(t) + 0.4 * mr, cd = C[t] < dn(t) - 0.4 * mr;
+        if (c.kind === 'pts' || c.kind === 'cup') {
+          var ext = c.kind === 'cup' ? c.bt.p : (c.bias < 0 ? Math.max.apply(null, c.pts.map(function (q) { return q.p; })) : Math.min.apply(null, c.pts.map(function (q) { return q.p; })));
+          if (c.bias < 0 ? C[t] > ext + 0.4 * mr : C[t] < ext - 0.4 * mr) { c.invalid = true; break; }
+          if (c.bias < 0 && cd) { c.status = 'Confirmed: closed below the neckline'; c.end = t; break; }
+          if (c.bias > 0 && cu) { c.status = c.kind === 'cup' ? 'Confirmed: closed above the rim' : 'Confirmed: closed above the neckline'; c.end = t; break; }
+        } else {
+          if (cu) { c.status = 'Broke out upward'; c.end = t; if (c.kind === 'flag' && c.dir < 0) c.invalid = true; break; }
+          if (cd) { c.status = 'Broke down'; c.end = t; if (c.kind === 'flag' && c.dir > 0) c.invalid = true; break; }
+        }
+      }
+      if (c.end == null) {
+        c.end = Math.min(N - 1, c.b + Math.max(3, Math.round((c.b - c.a) * 0.3)));
+        if (c.kind === 'pts' || c.kind === 'cup') c.status = 'Not confirmed yet (no close beyond the neckline)';
+        else if (N - 1 - c.b > 0.8 * (c.b - c.a)) c.status = 'No decisive break';
+      }
+    });
+    // ---------- choose: best first, no overlaps ----------
+    cand.sort(function (x, y) { return (y.pri * 100 + y.score * y.q) - (x.pri * 100 + x.score * x.q); });
+    var out = [];
+    cand.forEach(function (c) {
+      if (c.invalid || out.length >= 6) return;
+      for (var j = 0; j < out.length; j++) {
+        var ov = Math.min(c.b, out[j].b) - Math.max(c.a, out[j].a);
+        if (ov > 0.15 * Math.min(c.b - c.a, out[j].b - out[j].a)) return;
+      }
+      out.push(c);
+    });
+    out = out.filter(function (c) { return !c.invalid; });
+    out.sort(function (x, y) { return x.a - y.a; });
+    return { patterns: out, mr: mr, candles: candles(O, H, L, C) };
+  }
+
+  // ---------- candlestick patterns (with trend context) ----------
+  function candles(O, H, L, C) {
+    var out = [], N = C.length;
+    function body(i) { return Math.abs(C[i] - O[i]); } function rng(i) { return H[i] - L[i]; }
+    function up(i) { return C[i] > O[i]; } function dn(i) { return C[i] < O[i]; }
+    function upW(i) { return H[i] - Math.max(O[i], C[i]); } function loW(i) { return Math.min(O[i], C[i]) - L[i]; }
+    function add(i, name, bias, len) { out.push({ i: i, name: name, bias: bias, len: len }); }
+    for (var i = 11; i < N; i++) {
+      var ab = 0, ar = 0, mc = 0;
+      for (var j = i - 10; j < i; j++) { ab += body(j); ar += rng(j); mc += C[j]; }
+      ab /= 10; ar /= 10; mc /= 10;
+      var dT = C[i - 1] < C[i - 6] && C[i - 1] < mc, uT = C[i - 1] > C[i - 6] && C[i - 1] > mc;
+      var b = body(i), r = rng(i) || 1e-9, p = i - 1;
+      if (dT && i >= 2) { var k = i - 2;
+        if (dn(k) && body(k) >= ab && body(p) <= 0.35 * body(k) && Math.max(O[p], C[p]) <= C[k] + 0.25 * body(k) && up(i) && C[i] > (O[k] + C[k]) / 2 && b >= 0.6 * ab) { add(i, 'Morning star', 1, 3); continue; } }
+      if (uT && i >= 2) { var k2 = i - 2;
+        if (up(k2) && body(k2) >= ab && body(p) <= 0.35 * body(k2) && Math.min(O[p], C[p]) >= C[k2] - 0.25 * body(k2) && dn(i) && C[i] < (O[k2] + C[k2]) / 2 && b >= 0.6 * ab) { add(i, 'Evening star', -1, 3); continue; } }
+      if (i >= 3 && [i - 2, i - 1, i].every(function (q) { return up(q) && body(q) >= 0.8 * ab && upW(q) <= 0.3 * body(q); }) && C[i] > C[i - 1] && C[i - 1] > C[i - 2] && O[i] > O[i - 1] && O[i - 1] > O[i - 2] && C[i - 3] < C[i - 8]) { add(i, 'Three white soldiers', 1, 3); continue; }
+      if (i >= 3 && [i - 2, i - 1, i].every(function (q) { return dn(q) && body(q) >= 0.8 * ab && loW(q) <= 0.3 * body(q); }) && C[i] < C[i - 1] && C[i - 1] < C[i - 2] && O[i] < O[i - 1] && O[i - 1] < O[i - 2] && C[i - 3] > C[i - 8]) { add(i, 'Three black crows', -1, 3); continue; }
+      if (dT && dn(p) && body(p) >= 0.5 * ab && up(i) && b >= ab && O[i] <= C[p] && C[i] >= O[p] && b > body(p)) { add(i, 'Bullish engulfing', 1, 2); continue; }
+      if (uT && up(p) && body(p) >= 0.5 * ab && dn(i) && b >= ab && O[i] >= C[p] && C[i] <= O[p] && b > body(p)) { add(i, 'Bearish engulfing', -1, 2); continue; }
+      if (dT && dn(p) && body(p) >= ab && up(i) && O[i] <= C[p] && C[i] > (O[p] + C[p]) / 2 && C[i] < O[p]) { add(i, 'Piercing line', 1, 2); continue; }
+      if (uT && up(p) && body(p) >= ab && dn(i) && O[i] >= C[p] && C[i] < (O[p] + C[p]) / 2 && C[i] > O[p]) { add(i, 'Dark cloud cover', -1, 2); continue; }
+      if (dT && dn(p) && body(p) >= 1.2 * ab && b <= 0.5 * body(p) && Math.max(O[i], C[i]) <= O[p] && Math.min(O[i], C[i]) >= C[p]) { add(i, 'Bullish harami', 1, 2); continue; }
+      if (uT && up(p) && body(p) >= 1.2 * ab && b <= 0.5 * body(p) && Math.max(O[i], C[i]) <= C[p] && Math.min(O[i], C[i]) >= O[p]) { add(i, 'Bearish harami', -1, 2); continue; }
+      if (dT && Math.abs(L[i] - L[p]) <= 0.05 * ar && dn(p) && up(i) && body(p) >= 0.5 * ab && b >= 0.5 * ab) { add(i, 'Tweezer bottom', 1, 2); continue; }
+      if (uT && Math.abs(H[i] - H[p]) <= 0.05 * ar && up(p) && dn(i) && body(p) >= 0.5 * ab && b >= 0.5 * ab) { add(i, 'Tweezer top', -1, 2); continue; }
+      if (r < 0.9 * ar) continue;
+      if (loW(i) >= 2 * b && upW(i) <= 0.25 * r && b >= 0.05 * r) { if (dT) add(i, 'Hammer', 1, 1); else if (uT) add(i, 'Hanging man', -1, 1); continue; }
+      if (upW(i) >= 2 * b && loW(i) <= 0.25 * r && b >= 0.05 * r) { if (dT) add(i, 'Inverted hammer', 1, 1); else if (uT) add(i, 'Shooting star', -1, 1); continue; }
+      if (b <= 0.08 * r && (dT || uT)) add(i, uT ? 'Doji after a rise' : 'Doji after a fall', 0, 1);
+    }
+    return out;
+  }
+  return { find: find, INFO: INFO };
+})();
+
+
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null;
+
+function fail(m) { $('busy').style.display = 'none'; $('err').textContent = m; $('err').style.display = 'block'; }
+
+function load(file) {
+  if (!file || !/^image\//.test(file.type)) return fail('Please add an image file (PNG or JPG).');
+  $('err').style.display = 'none'; $('busy').style.display = 'block';
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => setTimeout(() => run(im, url), 30);
+  im.onerror = () => fail('This image could not be opened.');
+  im.src = url;
+}
+
+function run(im, url) {
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const r = CR.readCandles(g.getImageData(0, 0, c.width, c.height));
+  $('busy').style.display = 'none';
+  URL.revokeObjectURL(url);
+  if (r.error || r.bars.length < 40) return fail('Could only find ' + (r.bars ? r.bars.length : 0) + ' candles. Use a chart with green/red filled candles and at least 60–80 candles in view, or crop the screenshot to just the chart.');
+  const res = CP.find(r.bars);
+  const N = r.bars.length;
+  res.recent = res.candles.filter(x => x.i >= N - 20).sort((x, y) => y.i - x.i).slice(0, 8);
+  S = { im, r, res };
+  $('res').style.display = 'block';
+  render(); draw();
+  $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+const WORD = { '1': ['Bullish', 't1'], '-1': ['Bearish', 't-1'], '0': ['Neutral', 't0'] };
+const LET = 'ABCDEFGH';
+function render() {
+  const { r, res } = S, N = r.bars.length, P = res.patterns;
+  const ago = i => { const d = N - 1 - i; return d <= 0 ? 'the last candle' : d === 1 ? '1 candle ago' : d + ' candles ago'; };
+  $('cards').innerHTML = P.length ? P.map((p, k) => '<div class="card"><div class="top"><span class="num" style="background:' + (p.bias > 0 ? 'var(--g)' : p.bias < 0 ? 'var(--r)' : 'var(--mute)') + '">' + (k + 1) + '</span><h3>' + esc(p.name) + '</h3><span class="tag ' + WORD[p.bias][1] + '">' + WORD[p.bias][0] + '</span></div>' +
+    '<p>' + esc(p.what) + '</p><small>From ' + ago(p.a) + ' to ' + ago(p.b) + '</small><small>' + esc(p.status) + '</small></div>').join('')
+    : '<p class="empty">No chart pattern on this chart is clear enough to mark with confidence. See the candlestick patterns below.</p>';
+  $('ccards').innerHTML = res.recent.length ? res.recent.map((c, k) => '<div class="card"><div class="top"><span class="ltr" style="background:' + (c.bias > 0 ? 'var(--g)' : c.bias < 0 ? 'var(--r)' : 'var(--mute)') + '">' + LET[k] + '</span><h3>' + esc(c.name) + '</h3><span class="tag ' + WORD[c.bias][1] + '">' + WORD[c.bias][0] + '</span></div><small>' + ago(c.i) + '</small></div>').join('')
+    : '<p class="empty">No important candlestick pattern in the last 20 candles.</p>';
+  const last = P[P.length - 1];
+  if (!last) { $('cap').textContent = res.recent.length ? 'No clear chart pattern · ' + res.recent.length + ' candlestick pattern(s) in the last 20 candles' : 'No clear pattern found'; return; }
+  const n = N - last.a;
+  $('cap').innerHTML = last.kind === 'lines'
+    ? esc(last.name) + ' · over the last ' + n + ' candles<span>•</span>' + last.swings + ' swings stayed between these two lines'
+    : esc(last.name) + ' · over the last ' + n + ' candles<span>•</span>' + esc(last.status.split(':')[0].split(' (')[0]);
+}
+
+function draw() {
+  if (!S) return;
+  const { im, r, res } = S, cv = $('cv'), W = im.naturalWidth, H = im.naturalHeight, bars = r.bars, N = bars.length;
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+  const k = W / (cv.clientWidth || W), lw = Math.max(1.5, 2.2 * k), rad = Math.max(3, 4 * k), fs = Math.round(12.5 * k);
+  const dark = (() => { const d = g.getImageData(3, 3, 1, 1).data; return d[0] + d[1] + d[2] < 380; })();
+  const GREEN = dark ? '#4cc283' : '#2f7d4f', RED = dark ? '#ff7a80' : '#c8424a', SLATE = dark ? '#d5dcd8' : '#3b4048';
+  const X = t => { const i = Math.max(0, Math.min(N - 1, Math.floor(t))), b = bars[i]; return (b.x0 + b.x1) / 2 + (t - i) * r.S; };
+  const Y = p => H - p;
+  const at = (l, t) => l.m * t + l.c;
+  const yTop = Math.min(...bars.map(b => b.y0)) - 40 * k, yBot = Math.max(...bars.map(b => b.y1)) + 40 * k;
+  function dot(x, y, col) { g.beginPath(); g.arc(x, y, rad, 0, 7); g.fillStyle = dark ? '#0f1412' : '#ffffff'; g.fill(); g.lineWidth = lw * 0.8; g.strokeStyle = col; g.stroke(); }
+  function line(pts, col, dash) { g.save(); g.beginPath(); g.rect(0, yTop, W, yBot - yTop); g.clip(); g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; if (dash) g.setLineDash([6 * k, 5 * k]); g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.restore(); }
+  function shade(poly, col) { g.save(); g.globalAlpha = 0.12; g.fillStyle = col; g.beginPath(); poly.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); g.restore(); }
+  const placed = [];
+  function label(text, x, y, col) {
+    g.font = '600 ' + fs + 'px Inter, sans-serif';
+    const w = g.measureText(text).width + 12 * k, h = fs + 10 * k;
+    x = Math.max(4, Math.min(W - w - 4, x)); y = Math.max(4, Math.min(H - h - 4, y));
+    const hit = yy => placed.some(q => x < q.x + q.w + 4 * k && q.x < x + w + 4 * k && yy < q.y + q.h + 3 * k && q.y < yy + h + 3 * k);
+    for (let s = 0; s < 40 && hit(y); s++) { const up = y - (s + 1) * (h + 4 * k), dn = y + (s + 1) * (h + 4 * k); if (up >= 4 && !hit(up)) { y = up; break; } if (dn <= H - h - 4 && !hit(dn)) { y = dn; break; } }
+    placed.push({ x, y, w, h });
+    g.fillStyle = dark ? 'rgba(15,20,18,.92)' : 'rgba(255,255,255,.95)'; g.strokeStyle = col; g.lineWidth = Math.max(1, k);
+    g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, 6 * k) : g.rect(x, y, w, h); g.fill(); g.stroke();
+    g.fillStyle = col; g.textBaseline = 'middle'; g.fillText(text, x + 6 * k, y + h / 2);
+  }
+  function small(text, x, y, col) { g.font = '700 ' + Math.round(11 * k) + 'px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(text, x, y); g.textAlign = 'start'; }
+
+  res.patterns.forEach((p, idx) => {
+    const col = p.bias > 0 ? GREEN : p.bias < 0 ? RED : SLATE, tag = (idx + 1) + '  ' + p.name;
+    if (p.kind === 'lines') {
+      const e = p.end;
+      shade([[X(p.a), Y(at(p.up, p.a))], [X(p.b), Y(at(p.up, p.b))], [X(p.b), Y(at(p.dn, p.b))], [X(p.a), Y(at(p.dn, p.a))]], col);
+      line([[X(p.a), Y(at(p.up, p.a))], [X(e), Y(at(p.up, e))]], col);
+      line([[X(p.a), Y(at(p.dn, p.a))], [X(e), Y(at(p.dn, e))]], col);
+      p.tU.forEach(i => dot(X(i), Y(at(p.up, i)), col)); p.tD.forEach(i => dot(X(i), Y(at(p.dn, i)), col));
+      label(tag, X(p.a), Math.min(Y(at(p.up, p.a)), Y(at(p.up, p.b))) - fs - 20 * k, col);
+    } else if (p.kind === 'flag') {
+      const ps = bars[p.poleS], pe = bars[p.poleE];
+      line([[X(p.poleS), Y(p.dir > 0 ? ps.lo : ps.hi)], [X(p.poleE), Y(p.dir > 0 ? pe.hi : pe.lo)]], col, true);
+      const e = p.end;
+      shade([[X(p.fs), Y(at(p.up, p.fs))], [X(p.b), Y(at(p.up, p.b))], [X(p.b), Y(at(p.dn, p.b))], [X(p.fs), Y(at(p.dn, p.fs))]], col);
+      line([[X(p.fs), Y(at(p.up, p.fs))], [X(e), Y(at(p.up, e))]], col);
+      line([[X(p.fs), Y(at(p.dn, p.fs))], [X(e), Y(at(p.dn, e))]], col);
+      label(tag, X(p.poleS), p.dir > 0 ? Y(pe.hi) - fs - 22 * k : Y(pe.lo) + 14 * k, col);
+    } else if (p.kind === 'cup') {
+      const pts = [];
+      for (let t = p.r1.i; t <= p.r2.i; t++) { const x = t - p.quad.x0; pts.push([X(t), Y(Math.min(p.neck.c, p.quad.a * x * x + p.quad.b * x + p.quad.c))]); }
+      line(pts, col);
+      line([[X(p.r2.i), Y(p.r2.p)], [X(p.hl.i), Y(p.hl.p)]], col);
+      line([[X(p.r1.i), Y(p.neck.c)], [X(p.end), Y(p.neck.c)]], col, true);
+      [p.r1, p.bt, p.r2, p.hl].forEach(q => dot(X(q.i), Y(q.p), col));
+      label(tag, X(p.r1.i), Y(p.neck.c) - fs - 22 * k, col);
+    } else {
+      const pts = p.pts.map(q => [X(q.i), Y(q.p)]);
+      line(pts, col);
+      line([[X(p.a), Y(at(p.neck, p.a))], [X(p.end), Y(at(p.neck, p.end))]], col, true);
+      pts.forEach(q => dot(q[0], q[1], col));
+      const top = p.bias < 0, ys = pts.map(q => q[1]);
+      if (p.labels) p.labels.forEach((t, j) => t && small(t, pts[j][0], pts[j][1] + (top ? -14 : 14) * k, col));
+      label(tag, pts[0][0], top ? Math.min(...ys) - fs - 26 * k : Math.max(...ys) + 18 * k, col);
+    }
+  });
+  // candlestick marks (latest ones)
+  res.recent.forEach((c, j) => {
+    const b = bars[c.i], cx = (b.x0 + b.x1) / 2, col = c.bias > 0 ? GREEN : c.bias < 0 ? RED : SLATE, m = Math.max(4, 5 * k);
+    g.fillStyle = col; g.beginPath();
+    if (c.bias >= 0) { const y = b.y1 + 5 * k; g.moveTo(cx, y); g.lineTo(cx - m, y + m * 1.5); g.lineTo(cx + m, y + m * 1.5); g.fill(); small(LET[j], cx, y + m * 1.5 + 9 * k, col); }
+    else { const y = b.y0 - 5 * k; g.moveTo(cx, y); g.lineTo(cx - m, y - m * 1.5); g.lineTo(cx + m, y - m * 1.5); g.fill(); small(LET[j], cx, y - m * 1.5 - 9 * k, col); }
+  });
+}
+
+const drop = $('drop');
+$('file').addEventListener('change', e => { load(e.target.files[0]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
+window.addEventListener('paste', e => { const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (it) load(it.getAsFile()); });
+let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(draw, 150); }); ro.observe($('cv'));
+}
+</script>
+</body>
+</html>
