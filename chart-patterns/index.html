@@ -67,16 +67,16 @@ button,.btn{font:600 15px Inter,sans-serif;min-height:46px;padding:0 20px;border
       <div>
         <span class="pill"><i></i>Free · No login · Works on phone and laptop</span>
         <h1>See the patterns <em>hiding in your chart.</em></h1>
-        <p class="lead">Drop in a chart screenshot. In seconds, triangles, wedges, flags, head and shoulders and more are drawn right on it, plus the latest candlestick signals.</p>
+        <p class="lead">Drop in a chart screenshot. In seconds, 30 chart patterns are checked and drawn right on it, with the latest candlestick signals and the chance of prices going up or down, based on past patterns.</p>
         <ul class="chips">
-          <li>Head &amp; shoulders</li><li>Double top / bottom</li><li>Triangles</li><li>Wedges</li><li>Flags &amp; pennants</li><li>Cup &amp; handle</li><li>Channels</li><li>Candlesticks</li>
+          <li>Head &amp; shoulders</li><li>Double top / bottom</li><li>Triangles</li><li>Wedges</li><li>Flags &amp; pennants</li><li>Cup &amp; handle</li><li>Rounding top / bottom</li><li>Channels &amp; rectangles</li><li>Megaphone</li><li>Bump &amp; run</li><li>Measured move</li><li>Candlesticks</li>
         </ul>
         <div class="drop" id="drop">
           <label class="btn" for="file">Upload chart screenshot</label>
           <input id="file" type="file" accept="image/*" hidden>
           <p><b>or paste it</b> with Ctrl+V / ⌘+V<br>or drag the image here</p>
         </div>
-        <div class="warn" role="note"><span aria-hidden="true">⚠</span><span><b>Not a recommendation to buy or sell.</b> For learning only. Patterns are found automatically and can be wrong.</span></div>
+        <div class="warn" role="note"><span aria-hidden="true">⚠</span><span><b>Not a recommendation to buy or sell.</b> For learning only. Results are based on past patterns only and can be wrong.</span></div>
         <p class="hint">Tip: green/red candles with 80+ candles in view give the best results.</p>
         <div id="busy">Reading your chart…</div>
         <div id="err" role="alert"></div>
@@ -122,6 +122,34 @@ button,.btn{font:600 15px Inter,sans-serif;min-height:46px;padding:0 20px;border
   <div class="again"><label class="btn ghost" for="file">Analyze another chart</label></div>
 
 <style>
+.meter{margin-top:36px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(18px,3vw,36px);align-items:center;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,30px);background:linear-gradient(180deg,var(--soft),var(--bg))}
+@media(max-width:760px){.meter{grid-template-columns:minmax(0,1fr)}}
+.meter .k{font-size:15px;color:var(--mute)}
+.pct{font-weight:800;font-size:clamp(56px,8vw,86px);line-height:1;letter-spacing:-.03em}
+.vlab{font-size:18px;font-weight:600;margin-top:6px}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:16px 0 8px}
+.bar i{display:block;height:100%}
+.ud{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.why{list-style:none;margin:0;padding:0}
+.why li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.why li b{white-space:nowrap}
+.past{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fff7e0,#2a2310);border:1px solid light-dark(#f1d68a,#5a4a1c);font-size:14px;line-height:1.45}
+</style>
+  <div class="meter" aria-live="polite">
+    <div>
+      <div class="k">Chance of prices going up</div>
+      <div class="pct" id="pct">–</div>
+      <div class="vlab" id="vlab"></div>
+      <div class="bar"><i id="bu" style="background:var(--g)"></i><i id="bd" style="background:var(--r)"></i></div>
+      <div class="ud"><span id="uu"></span><span id="dd"></span></div>
+    </div>
+    <div>
+      <ul class="why" id="why"></ul>
+      <div class="past"><b>Not a recommendation to buy or sell.</b> This percentage is based on past patterns only: it counts how many technical conditions and recent chart and candlestick patterns point up versus down. It is not a forecast or a guarantee.</div>
+    </div>
+  </div>
+
+<style>
 .found{margin-top:44px}
 .found h2{font-size:26px;font-weight:600;margin:0 0 4px}
 .found .sub{color:var(--mute);margin:0 0 18px;font-size:15px}
@@ -156,7 +184,7 @@ footer p{margin:0 0 10px;max-width:90ch}
 </style>
 <footer>
   <div class="wrap">
-    <p><b>Please do not consider this as a recommendation to buy or sell.</b> This tool is for educational purposes only. Patterns are found automatically from the shape of the candles in your screenshot and can be wrong or incomplete. Past patterns do not guarantee future price moves. Trading and investing involve risk, including the loss of capital.</p>
+    <p><b>Please do not consider this as a recommendation to buy or sell.</b> This tool is for educational purposes only. The up/down percentage is based on past patterns only and is not a forecast. Patterns are found automatically from the shape of the candles in your screenshot and can be wrong or incomplete. Past patterns do not guarantee future price moves. Trading and investing involve risk, including the loss of capital.</p>
     <p>Your screenshot stays on your device: everything runs inside your browser and nothing is uploaded.</p>
   </div>
 </footer>
@@ -500,11 +528,19 @@ var CP = (function () {
     'Triple bottom': [1, 'Three lows at about the same level: a strong floor.'],
     'Head and shoulders': [-1, 'A higher peak (head) between two lower, similar peaks (shoulders) after a rise: a classic top.'],
     'Inverse head and shoulders': [1, 'A deeper low (head) between two higher, similar lows (shoulders) after a fall: a classic bottom.'],
-    'Cup and handle': [1, 'A rounded U-shaped base followed by a small pullback (the handle) near the old high.']
+    'Cup and handle': [1, 'A rounded U-shaped base followed by a small pullback (the handle) near the old high.'],
+    'Rounding bottom': [1, 'A slow, rounded U-shaped turn from falling to rising (also called a saucer).'],
+    'Rounding top': [-1, 'A slow, rounded upside-down U: rising momentum fading into a fall.'],
+    'Broadening top (megaphone)': [-1, 'After a rise, swings get wider with higher highs and lower lows: a sign of an unstable top.'],
+    'Broadening bottom (megaphone)': [1, 'After a fall, swings get wider with higher highs and lower lows: selling is losing control.'],
+    'Bump and run reversal (top)': [-1, 'A steady rise (lead-in), then a steep speculative spike (bump), then a fall back through the lead-in trendline (run).'],
+    'Bump and run reversal (bottom)': [1, 'A steady fall, then a steep panic drop (bump), then a rally back through the lead-in trendline (run).'],
+    'Measured move up': [1, 'Rise, pause, then a second rise of about the same size: the move "measures" itself.'],
+    'Measured move down': [-1, 'Fall, pause, then a second fall of about the same size: the move "measures" itself.']
   };
   // higher = preferred when two patterns overlap
   var PRIORITY = { 'Head and shoulders': 9, 'Inverse head and shoulders': 9, 'Triple top': 8, 'Triple bottom': 8, 'Cup and handle': 8,
-    'Double top': 7, 'Double bottom': 7, 'Bull flag': 6, 'Bear flag': 6, 'Bull pennant': 6, 'Bear pennant': 6, 'Broadening formation': 3 };
+    'Double top': 7, 'Double bottom': 7, 'Bump and run reversal (top)': 7, 'Bump and run reversal (bottom)': 7, 'Rounding bottom': 6, 'Rounding top': 6, 'Measured move up': 4, 'Measured move down': 4, 'Broadening top (megaphone)': 3, 'Broadening bottom (megaphone)': 3, 'Bull flag': 6, 'Bear flag': 6, 'Bull pennant': 6, 'Bear pennant': 6, 'Broadening formation': 3 };
 
   function find(bars) {
     var N = bars.length;
@@ -516,6 +552,15 @@ var CP = (function () {
     var large = zigzag(H, L, Math.max(3.5 * mr, 0.06 * span));
     function hiOf(a, b) { var m = -Infinity; for (var t = Math.max(0, a); t <= Math.min(N - 1, b); t++) m = Math.max(m, H[t]); return m; }
     function loOf(a, b) { var m = Infinity; for (var t = Math.max(0, a); t <= Math.min(N - 1, b); t++) m = Math.min(m, L[t]); return m; }
+    function withOpen(piv) {
+      var last = piv[piv.length - 1]; if (!last) return piv;
+      var t = last.t === 'L' ? 'H' : 'L', ex = last.i + 1;
+      if (ex >= N) return piv;
+      for (var i = last.i + 1; i < N; i++) if (t === 'H' ? H[i] > H[ex] : L[i] < L[ex]) ex = i;
+      if (ex - last.i < 3) return piv;
+      return piv.concat([{ i: ex, p: t === 'H' ? H[ex] : L[ex], t: t, open: true }]);
+    }
+    var smallX = withOpen(small), largeX = withOpen(large);
     var cand = [];
     function push(c) { c.bias = INFO[c.name][0]; c.what = INFO[c.name][1]; c.pri = PRIORITY[c.name] || 5; cand.push(c); }
 
@@ -548,7 +593,10 @@ var CP = (function () {
           else if (upU && upD) name = 'Rising wedge';
           else if (dnU && dnD) name = 'Falling wedge';
         } else if (wb > 1.45 * wa) {
-          name = null;   // broadening shapes are too unreliable to mark
+          if (n >= 7 && du > 0.3 * avgW && dl < -0.3 * avgW) {   // strict: 7+ swings, every one on its line
+            var runIn = C[Math.max(0, a - len)];
+            name = runIn < at(D, a) ? 'Broadening top (megaphone)' : runIn > at(U, a) ? 'Broadening bottom (megaphone)' : null;
+          }
         } else {
           if (fU && fD) name = 'Rectangle (range)';
           else if (upU && upD) name = 'Rising channel';
@@ -661,14 +709,15 @@ var CP = (function () {
     hs(large); hs(small);
 
     // ---------- cup and handle ----------
-    var sh = small.filter(function (q) { return q.t === 'H'; });
+    var sh = smallX.filter(function (q) { return q.t === 'H'; });
     for (var k2 = 0; k2 < sh.length; k2++) for (var k3 = k2 + 1; k3 < sh.length; k3++) {
       var r1 = sh[k2], r2 = sh[k3];
-      if (hiOf(r1.i + 1, r2.i - 1) > Math.min(r1.p, r2.p) + 0.3 * mr) continue;
+      if (hiOf(r1.i + 1, r2.i - 1) > Math.max(r1.p, r2.p) + 0.3 * mr) continue;
       var bi = r1.i; for (var tt = r1.i; tt <= r2.i; tt++) if (L[tt] < L[bi]) bi = tt;
       var bt = { i: bi, p: L[bi] };
       var dep = Math.min(r1.p, r2.p) - bt.p, wdt = r2.i - r1.i;
-      if (wdt < 20 || dep < Math.max(5 * mr, 0.15 * span) || Math.abs(r1.p - r2.p) > 0.15 * dep) continue;
+      if (wdt < 20 || dep < Math.max(5 * mr, 0.15 * span) || Math.abs(r1.p - r2.p) > 0.3 * dep) continue;
+      var rimsEven = Math.abs(r1.p - r2.p) <= 0.15 * dep;
       var pos = (bt.i - r1.i) / wdt; if (pos < 0.3 || pos > 0.7) continue;
       // rounded: closes fit a U-shaped curve well and price spends time near the bottom
       var S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, T0 = 0, T1 = 0, T2 = 0, cnt = 0, nearB = 0, mean = 0;
@@ -684,14 +733,85 @@ var CP = (function () {
       if (sst <= 0 || 1 - sse / sst < 0.75 || nearB < 0.25 * cnt) continue;
       var quad = { a: qa, b: qb, c: qc, x0: r1.i };
       // handle: next small swing low after the right rim, shallow and short
-      var hl = small.filter(function (p) { return p.t === 'L' && p.i > r2.i && p.i <= r2.i + Math.max(6, 0.5 * wdt); })[0];
-      if (!hl || r2.p - hl.p > 0.45 * dep || r2.p - hl.p < 1.2 * mr) continue;
-      push({ name: 'Cup and handle', kind: 'cup', a: r1.i, b: hl.i, r1: r1, bt: bt, r2: r2, hl: hl, quad: quad, neck: { m: 0, c: Math.max(r1.p, r2.p) },
-        touches: 3, swings: 3, q: 0.85, score: 30 * Math.sqrt(hl.i - r1.i) });
+      var hl = small.filter(function (q) { return q.t === 'L' && q.i > r2.i && q.i <= r2.i + Math.max(6, 0.5 * wdt); })[0];
+      if (rimsEven && hl && r2.p - hl.p <= 0.45 * dep && r2.p - hl.p >= 1.2 * mr && hiOf(r2.i + 1, hl.i) <= r2.p + 0.3 * mr)
+        push({ name: 'Cup and handle', kind: 'cup', a: r1.i, b: hl.i, r1: r1, bt: bt, r2: r2, hl: hl, quad: quad, neck: { m: 0, c: Math.max(r1.p, r2.p) },
+          touches: 3, swings: 3, q: 0.85, score: 30 * Math.sqrt(hl.i - r1.i) });
+      else if (wdt >= 25)
+        push({ name: 'Rounding bottom', kind: 'cup', a: r1.i, b: r2.i, r1: r1, bt: bt, r2: r2, hl: null, quad: quad, neck: { m: 0, c: Math.min(r1.p, r2.p) },
+          touches: 3, swings: 3, q: 0.8, score: 24 * Math.sqrt(wdt) });
+    }
+    // rounding top: the mirror image, built on swing lows
+    var sl2 = smallX.filter(function (q) { return q.t === 'L'; });
+    for (var m2 = 0; m2 < sl2.length; m2++) for (var m3 = m2 + 1; m3 < sl2.length; m3++) {
+      var q1 = sl2[m2], q2 = sl2[m3], wd2 = q2.i - q1.i;
+      if (wd2 < 25 || loOf(q1.i + 1, q2.i - 1) < Math.min(q1.p, q2.p) - 0.3 * mr) continue;
+      var ti = q1.i; for (var t7 = q1.i; t7 <= q2.i; t7++) if (H[t7] > H[ti]) ti = t7;
+      var tp = { i: ti, p: H[ti] }, dp2 = tp.p - Math.max(q1.p, q2.p);
+      if (dp2 < Math.max(5 * mr, 0.15 * span) || Math.abs(q1.p - q2.p) > 0.3 * dp2) continue;
+      var R = fitU(q1.i, q2.i, -1); if (!R) continue;
+      var nearT = 0; for (var t8 = q1.i; t8 <= q2.i; t8++) if (C[t8] > tp.p - 0.3 * dp2) nearT++;
+      if (nearT < 0.25 * (wd2 + 1)) continue;
+      push({ name: 'Rounding top', kind: 'cup', top: true, a: q1.i, b: q2.i, r1: q1, bt: tp, r2: q2, hl: null, quad: R, neck: { m: 0, c: Math.max(q1.p, q2.p) },
+        touches: 3, swings: 3, q: 0.8, score: 24 * Math.sqrt(wd2) });
+    }
+    function fitU(i0, i1, sgn) {   // least-squares quadratic on closes; sgn=+1 for U, -1 for upside-down U
+      var S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, T0 = 0, T1 = 0, T2 = 0, mean = 0, n0 = 0;
+      for (var t = i0; t <= i1; t++) { var x = t - i0, y = C[t]; S0++; S1 += x; S2 += x * x; S3 += x * x * x; S4 += x * x * x * x; T0 += y; T1 += x * y; T2 += x * x * y; mean += y; n0++; }
+      mean /= n0;
+      var M = [[S4, S3, S2, T2], [S3, S2, S1, T1], [S2, S1, S0, T0]];
+      for (var c1 = 0; c1 < 3; c1++) for (var r0 = c1 + 1; r0 < 3; r0++) { var f = M[r0][c1] / M[c1][c1]; for (var c2 = c1; c2 < 4; c2++) M[r0][c2] -= f * M[c1][c2]; }
+      var qc = M[2][3] / M[2][2], qb = (M[1][3] - M[1][2] * qc) / M[1][1], qa = (M[0][3] - M[0][1] * qb - M[0][2] * qc) / M[0][0];
+      if (!(sgn * qa > 0)) return null;
+      var vx = -qb / (2 * qa) / (i1 - i0); if (vx < 0.3 || vx > 0.7) return null;
+      var sse = 0, sst = 0;
+      for (var t2 = i0; t2 <= i1; t2++) { var xx = t2 - i0, fv = qa * xx * xx + qb * xx + qc; sse += Math.pow(C[t2] - fv, 2); sst += Math.pow(C[t2] - mean, 2); }
+      if (sst <= 0 || 1 - sse / sst < 0.75) return null;
+      return { a: qa, b: qb, c: qc, x0: i0 };
+    }
+
+    // ---------- bump and run reversal ----------
+    function bump(piv, top) {
+      var pts = piv.filter(function (q) { return q.t === (top ? 'L' : 'H'); });
+      for (var x1 = 0; x1 < pts.length; x1++) for (var x2 = x1 + 1; x2 < pts.length; x2++) {
+        var A = pts[x1], B = pts[x2]; if (B.i - A.i < 12) continue;
+        var m = (B.p - A.p) / (B.i - A.i), sg = top ? 1 : -1;
+        if (sg * m <= 0) continue;                                  // lead-in must trend in the bump's direction
+        var T = function (t) { return A.p + m * (t - A.i); }, ok = true, leadH = 0;
+        for (var t = A.i; t <= B.i; t++) { if (top ? L[t] < T(t) - 0.5 * mr : H[t] > T(t) + 0.5 * mr) { ok = false; break; } leadH = Math.max(leadH, sg * (C[t] - T(t))); }
+        if (!ok || leadH < 1.0 * mr) continue;
+        var P = -1, best = 0;
+        for (var t2 = B.i + 1; t2 < Math.min(N, B.i + 60); t2++) {
+          if (top ? C[t2] < T(t2) - 0.3 * mr : C[t2] > T(t2) + 0.3 * mr) break;
+          var hgt = sg * (C[t2] - T(t2)); if (hgt > best) { best = hgt; P = t2; }
+        }
+        if (P < 0 || P - B.i < 5 || best < 2 * leadH || best < 6 * mr) continue;
+        var bumpSlope = sg * (C[P] - C[B.i]) / Math.max(1, P - B.i);
+        if (bumpSlope < 2 * sg * m) continue;
+        var brk = -1; for (var t3 = P + 1; t3 < N; t3++) if (top ? C[t3] < T(t3) - 0.4 * mr : C[t3] > T(t3) + 0.4 * mr) { brk = t3; break; }
+        if (brk < 0 || brk + 2 >= N) continue;                       // only marked once price runs back through the lead-in line
+        var held = true; for (var t4 = brk; t4 <= brk + 2; t4++) if (top ? C[t4] > T(t4) : C[t4] < T(t4)) held = false;
+        var follow = 0; for (var t5 = brk; t5 < Math.min(N, brk + 15); t5++) follow = Math.max(follow, sg * (T(t5) - C[t5]));
+        if (!held || follow < 0.35 * best) continue;                 // the run needs follow-through
+        push({ name: top ? 'Bump and run reversal (top)' : 'Bump and run reversal (bottom)', kind: 'bump', a: A.i, b: brk, tl: { m: m, c: A.p - m * A.i }, peak: { i: P, p: top ? H[P] : L[P] },
+          touches: 2, swings: 3, q: 0.85, score: 30 * Math.sqrt(brk - A.i), fixedStatus: top ? 'Confirmed: closed back below the lead-in trendline' : 'Confirmed: closed back above the lead-in trendline' });
+      }
+    }
+    bump(smallX, true); bump(smallX, false);
+
+    // ---------- measured moves ----------
+    for (var k4 = 0; k4 + 3 < largeX.length; k4++) {
+      var A1 = largeX[k4], B1 = largeX[k4 + 1], C1 = largeX[k4 + 2], D1 = largeX[k4 + 3], upm = A1.t === 'L', s4 = upm ? 1 : -1;
+      var leg1 = s4 * (B1.p - A1.p), corr = s4 * (B1.p - C1.p), leg2 = s4 * (D1.p - C1.p);
+      if (leg1 < Math.max(6 * mr, 0.2 * span) || corr < 0.33 * leg1 || corr > 0.66 * leg1 || leg2 < 0.8 * leg1 || leg2 > 1.25 * leg1) continue;
+      var d1 = B1.i - A1.i, d2 = D1.i - C1.i; if (C1.i - B1.i < 3 || d1 / d2 > 2 || d2 / d1 > 2) continue;
+      push({ name: upm ? 'Measured move up' : 'Measured move down', kind: 'mm', a: A1.i, b: D1.i, pts: [A1, B1, C1, D1], touches: 4, swings: 4, q: 0.8,
+        score: 14 * Math.sqrt(D1.i - A1.i), fixedStatus: 'Completed: the second leg matched the first' });
     }
 
     // breakout status: decisive close outside
     cand.forEach(function (c) {
+      if (c.fixedStatus) { c.status = c.fixedStatus; c.end = c.b; return; }
       var bull = c.bias > 0, up, dn;
       if (c.kind === 'lines' || c.kind === 'flag') { up = function (t) { return at(c.up, t); }; dn = function (t) { return at(c.dn, t); }; }
       else { up = dn = function (t) { return at(c.neck, t); }; }
@@ -810,12 +930,38 @@ function render() {
     : '<p class="empty">No chart pattern on this chart is clear enough to mark with confidence. See the candlestick patterns below.</p>';
   $('ccards').innerHTML = res.recent.length ? res.recent.map((c, k) => '<div class="card"><div class="top"><span class="ltr" style="background:' + (c.bias > 0 ? 'var(--g)' : c.bias < 0 ? 'var(--r)' : 'var(--mute)') + '">' + LET[k] + '</span><h3>' + esc(c.name) + '</h3><span class="tag ' + WORD[c.bias][1] + '">' + WORD[c.bias][0] + '</span></div><small>' + ago(c.i) + '</small></div>').join('')
     : '<p class="empty">No important candlestick pattern in the last 20 candles.</p>';
+  // ---- chance of going up: technical conditions + recent patterns
+  const a = CR.analyse(r.bars);
+  const tech = a.params.slice(0, 19);                     // 19 technical conditions
+  const rc = res.candles.filter(x => x.i >= N - 3 && x.bias);
+  const cs = rc.reduce((s, x) => s + x.bias, 0);
+  tech.push({ v: rc.length ? Math.sign(cs) || 0 : 0 });   // 20th: candlestick signal in the last 3 candles
+  const tb = tech.filter(x => x.v === 1).length, tr = tech.filter(x => x.v === -1).length;
+  let pb = 0, pr = 0;
+  P.forEach(p => {
+    if (p.kind === 'mm') return;
+    const recent = p.end >= N - 26 || /forming|Not confirmed|No decisive/.test(p.status);
+    if (!recent) return;
+    let d = p.bias;
+    if (!d) d = /upward/.test(p.status) ? 1 : /down/.test(p.status) ? -1 : 0;
+    if (d > 0) pb++; else if (d < 0) pr++;
+  });
+  const cb = res.recent.filter(x => x.i >= N - 5 && x.bias > 0).length, cr = res.recent.filter(x => x.i >= N - 5 && x.bias < 0).length;
+  const up = tb + 3 * pb + cb, dn = tr + 3 * pr + cr, prob = up + dn ? Math.round(100 * up / (up + dn)) : 50;
+  const vtxt = prob >= 70 ? ['Strongly bullish set-up', 'var(--g)'] : prob >= 55 ? ['Mildly bullish set-up', 'var(--g)'] : prob > 45 ? ['Mixed / neutral set-up', 'var(--mute)'] : prob > 30 ? ['Mildly bearish set-up', 'var(--r)'] : ['Strongly bearish set-up', 'var(--r)'];
+  $('pct').textContent = prob + '%'; $('pct').style.color = vtxt[1]; $('vlab').textContent = vtxt[0];
+  $('bu').style.width = prob + '%'; $('bd').style.width = (100 - prob) + '%';
+  $('uu').textContent = 'Up ' + prob + '%'; $('dd').textContent = 'Down ' + (100 - prob) + '%';
+  $('why').innerHTML = '<li><span>Technical conditions (20)</span><b>' + tb + ' up · ' + tr + ' down</b></li>' +
+    '<li><span>Recent chart patterns (count 3× each)</span><b>' + pb + ' up · ' + pr + ' down</b></li>' +
+    '<li><span>Candlestick signals, last 5 candles</span><b>' + cb + ' up · ' + cr + ' down</b></li>';
+
   const last = P[P.length - 1];
   if (!last) { $('cap').textContent = res.recent.length ? 'No clear chart pattern · ' + res.recent.length + ' candlestick pattern(s) in the last 20 candles' : 'No clear pattern found'; return; }
-  const n = N - last.a;
-  $('cap').innerHTML = last.kind === 'lines'
-    ? esc(last.name) + ' · over the last ' + n + ' candles<span>•</span>' + last.swings + ' swings stayed between these two lines'
-    : esc(last.name) + ' · over the last ' + n + ' candles<span>•</span>' + esc(last.status.split(':')[0].split(' (')[0]);
+  const n = N - last.a, endsNow = N - 1 - last.b <= 5;
+  const when = endsNow ? 'over the last ' + n + ' candles' : 'from ' + (N - 1 - last.a) + ' to ' + (N - 1 - last.b) + ' candles ago';
+  $('cap').innerHTML = 'Latest: ' + esc(last.name) + ' · ' + when + '<span>•</span>' +
+    (last.kind === 'lines' ? last.swings + ' swings stayed between these two lines' : esc(last.status.split(':')[0].split(' (')[0]));
 }
 
 function draw() {
@@ -865,13 +1011,26 @@ function draw() {
       line([[X(p.fs), Y(at(p.dn, p.fs))], [X(e), Y(at(p.dn, e))]], col);
       label(tag, X(p.poleS), p.dir > 0 ? Y(pe.hi) - fs - 22 * k : Y(pe.lo) + 14 * k, col);
     } else if (p.kind === 'cup') {
-      const pts = [];
-      for (let t = p.r1.i; t <= p.r2.i; t++) { const x = t - p.quad.x0; pts.push([X(t), Y(Math.min(p.neck.c, p.quad.a * x * x + p.quad.b * x + p.quad.c))]); }
+      const pts = [], lim = p.top ? Math.min(p.r1.p, p.r2.p) : Math.max(p.r1.p, p.r2.p);
+      for (let t = p.r1.i; t <= p.r2.i; t++) { const x = t - p.quad.x0, v = p.quad.a * x * x + p.quad.b * x + p.quad.c; pts.push([X(t), Y(p.top ? Math.max(lim, v) : Math.min(lim, v))]); }
       line(pts, col);
-      line([[X(p.r2.i), Y(p.r2.p)], [X(p.hl.i), Y(p.hl.p)]], col);
+      if (p.hl) line([[X(p.r2.i), Y(p.r2.p)], [X(p.hl.i), Y(p.hl.p)]], col);
       line([[X(p.r1.i), Y(p.neck.c)], [X(p.end), Y(p.neck.c)]], col, true);
-      [p.r1, p.bt, p.r2, p.hl].forEach(q => dot(X(q.i), Y(q.p), col));
-      label(tag, X(p.r1.i), Y(p.neck.c) - fs - 22 * k, col);
+      [p.r1, p.bt, p.r2, p.hl].filter(Boolean).forEach(q => dot(X(q.i), Y(q.p), col));
+      label(tag, X(p.r1.i), p.top ? Y(p.bt.p) - fs - 24 * k : Y(Math.max(p.r1.p, p.r2.p)) - fs - 22 * k, col);
+    } else if (p.kind === 'bump') {
+      const top = p.bias < 0;
+      line([[X(p.a), Y(at(p.tl, p.a))], [X(p.b + 3), Y(at(p.tl, p.b + 3))]], col);
+      line([[X(p.peak.i), Y(p.peak.p)], [X(p.peak.i), Y(at(p.tl, p.peak.i))]], col, true);
+      dot(X(p.peak.i), Y(p.peak.p), col); dot(X(p.b), Y(at(p.tl, p.b)), col);
+      small('Lead-in', X(p.a + 3), Y(at(p.tl, p.a + 3)) + (top ? 16 : -16) * k, col);
+      small('Bump', X(p.peak.i), Y(p.peak.p) + (top ? -16 : 16) * k, col);
+      label(tag, X(p.a), top ? Y(p.peak.p) - fs - 30 * k : Y(p.peak.p) + 26 * k, col);
+    } else if (p.kind === 'mm') {
+      const pts = p.pts.map(q => [X(q.i), Y(q.p)]);
+      line(pts, col, true);
+      pts.forEach((q, j) => { dot(q[0], q[1], col); small('ABCD'[j], q[0], q[1] + ((p.pts[j].t === 'H') ? -16 : 16) * k, col); });
+      label(tag, pts[0][0], Math.min(...pts.map(q => q[1])) - fs - 26 * k, col);
     } else {
       const pts = p.pts.map(q => [X(q.i), Y(q.p)]);
       line(pts, col);
